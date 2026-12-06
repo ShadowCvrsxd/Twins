@@ -124,8 +124,8 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     host: process.env.MINECRAFT_HOST || process.env.MAIN_SERVER_HOST || '5.83.140.251',
     port: parseInt(process.env.MINECRAFT_PORT || process.env.MAIN_SERVER_PORT || 25809),
     username: configOverrides.username || process.env.USERNAME,
-    version: '26.1', // ponytail: сервер 26.2, но mc-data ещё не выпустила 26.2; поднять при выходе
-    brand: 'Гися няшка 󰂑',
+    version: '26.3', // ponytail: сервер 26.2, но mc-data ещё не выпустила 26.2; поднять при выходе
+    brand: 'Баребухи',
     viewDistance: 'short',          // ponytail: 8 чанков; числовой 7 в задеплоенном рантайме невалиден
     loadInternalChunks: false,     // ponytail: не качаем мир вообще (избегаем таймаутов)
     checkTimeoutInterval: 30000, 
@@ -947,8 +947,9 @@ function startBot(envPath, configOverrides, startOptions = {}) {
       bot = null;
       console.log(`[Система] Соединение закрыто. Причина: ${reason}`);
       if (!isManualQuit) {
-        console.log(`[Система] Запуск реконнекта через ${reconnectDelayMs / 1000} сек...`);
-        setTimeout(() => { if (!bot) { try { createBotInstance(); } catch (e) {} } }, reconnectDelayMs);
+        const jitter = reconnectDelayMs * 0.5 + Math.random() * reconnectDelayMs; // 50%-150% of base delay
+        console.log(`[Система] Запуск реконнекта через ${(jitter / 1000).toFixed(1)} сек...`);
+        setTimeout(() => { if (!bot) { try { createBotInstance(); } catch (e) {} } }, jitter);
         reconnectDelayMs = Math.min(reconnectDelayMs * 2, 240000);
       }
     });
