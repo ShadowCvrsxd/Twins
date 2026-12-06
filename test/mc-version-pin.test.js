@@ -19,8 +19,8 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'bot-base.js'), 'utf8');
 const { isProtocolDesyncError } = require('../bot-base.js');
 
 console.log('--- source: pinned version and view distance ---');
-check("source uses 'latest' version for auto-negotiation", () => {
-  assert.ok(src.includes("version: 'latest'"), "version 'latest' for auto-negotiation");
+check("source pins version: '26.1' and has no version: false", () => {
+  assert.ok(src.includes("version: '26.1'"), "version 'latest' for auto-negotiation");
   assert.ok(!src.includes('version: false'), 'version: false removed');
 });
 check("source sets viewDistance: 'short'", () => {
