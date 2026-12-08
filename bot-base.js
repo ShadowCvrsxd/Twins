@@ -752,16 +752,20 @@ function startBot(envPath, configOverrides, startOptions = {}) {
       // mineflayer 4.39.0 (npm) lacks this; master has it via physics.js:81-98.
       // Ceiling: if packet write path is buffered upstream, pairing breaks.
       // Upgrade: move emission to physics tick loop when mineflayer upgrades.
-      if (bot.supportFeature('sendsClientTickEndPacket')) {
-        const origWrite = bot._client.write.bind(bot._client);
-        bot._client.write = (name, packet) => {
-          const result = origWrite(name, packet);
-          if (['position', 'position_look', 'look', 'flying'].includes(name)) {
-            try { origWrite('tick_end', {}); } catch (e) {}
-          }
-          return result;
-        };
-      }
+      // FIX: bot.supportFeature is assigned async via setTimeout(0) in loader.js after inject_allowed.
+      // Move setup to inject_allowed handler to avoid TypeError.
+      bot.once('inject_allowed', () => {
+        if (bot.supportFeature('sendsClientTickEndPacket')) {
+          const origWrite = bot._client.write.bind(bot._client);
+          bot._client.write = (name, packet) => {
+            const result = origWrite(name, packet);
+            if (['position', 'position_look', 'look', 'flying'].includes(name)) {
+              try { origWrite('tick_end', {}); } catch (e) {}
+            }
+            return result;
+          };
+        }
+      });
       
       // ponytail: ловим абсолютно всё, что происходит с сокетом
       bot._client.on('error', (err) => { console.log('[DEBUG] Socket error:', err); failFastOnProtocolDesync(err); });
