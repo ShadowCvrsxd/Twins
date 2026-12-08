@@ -44,6 +44,14 @@ check('failFastOnProtocolDesync(err) is called from exactly two error handlers',
   assert.strictEqual(calls, 2, `expected 2 calls, got ${calls}`);
 });
 
+console.log('--- source: tick_end wrapper for 26.3+ ---');
+check('source has tick_end wrapper with origWrite and sendsClientTickEndPacket check', () => {
+  assert.ok(src.includes("supportFeature('sendsClientTickEndPacket')"), 'sendsClientTickEndPacket check present');
+  assert.ok(src.includes('origWrite = bot._client.write.bind'), 'origWrite assignment present');
+  assert.ok(src.includes("'tick_end'"), 'tick_end emission present');
+  assert.ok(src.includes("['position', 'position_look', 'look', 'flying']"), 'movement packet list present');
+});
+
 console.log('--- predicate: isProtocolDesyncError ---');
 check('crash string -> true', () => {
   assert.strictEqual(isProtocolDesyncError('Read error ... array size is abnormally large, not reading: 590820163'), true);
@@ -59,6 +67,17 @@ check('null -> false', () => {
 });
 check('undefined -> false', () => {
   assert.strictEqual(isProtocolDesyncError(undefined), false);
+});
+
+console.log('--- source: tick_end wrapper for 26.3+ (protocol 777) ---');
+check('source wraps _client.write with origWrite and emits tick_end on movement packets', () => {
+  assert.ok(src.includes('const origWrite = bot._client.write.bind(bot._client)'), 'origWrite assignment');
+  assert.ok(src.includes("bot._client.write ="), 'write override');
+  assert.ok(src.includes("'tick_end'"), 'tick_end emission');
+  assert.ok(src.includes("['position', 'position_look', 'look', 'flying']"), 'movement packet check');
+});
+check('tick_end wrapper guarded by sendsClientTickEndPacket feature check', () => {
+  assert.ok(src.includes("supportFeature('sendsClientTickEndPacket')"), 'feature guard');
 });
 
 console.log(`\n${failures === 0 ? 'ALL PASS' : failures + ' FAILED'}`);

@@ -746,6 +746,23 @@ function startBot(envPath, configOverrides, startOptions = {}) {
       connectToHub();
       bot.physicsEnabled = false; // ponytail: отключаем физику до спавна (1.21 config phase)
       
+      // ponytail: tick_end wrapper for 26.3+ servers (protocol 777)
+      // Server requires client_tick_end every tick to reset receivedPositionThisTick flag.
+      // Without it, 2nd position packet = kick "Invalid move player packet received".
+      // mineflayer 4.39.0 (npm) lacks this; master has it via physics.js:81-98.
+      // Ceiling: if packet write path is buffered upstream, pairing breaks.
+      // Upgrade: move emission to physics tick loop when mineflayer upgrades.
+      if (bot.supportFeature('sendsClientTickEndPacket')) {
+        const origWrite = bot._client.write.bind(bot._client);
+        bot._client.write = (name, packet) => {
+          const result = origWrite(name, packet);
+          if (['position', 'position_look', 'look', 'flying'].includes(name)) {
+            try { origWrite('tick_end', {}); } catch (e) {}
+          }
+          return result;
+        };
+      }
+      
       // ponytail: ловим абсолютно всё, что происходит с сокетом
       bot._client.on('error', (err) => { console.log('[DEBUG] Socket error:', err); failFastOnProtocolDesync(err); });
       
