@@ -220,31 +220,107 @@ function startBot(envPath, configOverrides, startOptions = {}) {
   let meowState = { ...featureState.meow, lastMeowed: 0 };
   let autoRespectEnabled = featureState.autoRespectEnabled;
 
+  // ponytail: список имён мечей в игре
+  const SWORD_NAMES = new Set([
+    'wooden_sword',
+    'stone_sword',
+    'iron_sword',
+    'diamond_sword',
+    'netherite_sword',
+    'copper_sword',
+    'golden_sword'
+  ]);
+
+  function findSword(botInstance) {
+    // Сначала ищем в хотбаре (слоты 0-8)
+    for (let i = 0; i < 9; i++) {
+      const item = botInstance.inventory.slots[i];
+      if (item && SWORD_NAMES.has(item.name)) {
+        return { item, slot: i, inHotbar: true };
+      }
+    }
+    // Потом в инвентаре
+    const items = botInstance.inventory.items();
+    for (const item of items) {
+      if (SWORD_NAMES.has(item.name)) {
+        return { item, slot: item.slot, inHotbar: false };
+      }
+    }
+    return null;
+  }
+
+  async function equipSword(botInstance) {
+    const sword = findSword(botInstance);
+    if (!sword) return false;
+    
+    if (sword.inHotbar) {
+      // Уже в хотбаре — просто переключаем слот
+      await botInstance.setQuickBarSlot(sword.slot);
+    } else {
+      // В инвентаре — перемещаем в первый свободный слот хотбара (или слот 0)
+      const freeSlot = botInstance.inventory.slots.findIndex((item, i) => i < 9 && !item);
+      const targetSlot = freeSlot >= 0 ? freeSlot : 0;
+      await botInstance.setQuickBarSlot(targetSlot);
+      // Перемещаем меч в хотбар
+      await botInstance.moveItem(sword.slot, targetSlot);
+      await botInstance.setQuickBarSlot(targetSlot);
+    }
+    // Экипируем в руку
+    const item = botInstance.inventory.slots[botInstance.heldItem ? botInstance.heldItem.slot : targetSlot];
+    if (item && SWORD_NAMES.has(item.name)) {
+      await botInstance.equip(item, 'hand');
+    }
+    return true;
+  }
+
   function startAutoClick(botInstance) {
     if (autoClickTimer && autoClickBot === botInstance) return;
     if (autoClickTimer) stopAutoClick();
     autoClickBot = botInstance;
-    const tick = () => {
+    
+    let swordEquipped = false;
+    
+    const tick = async () => {
       if (!botInstance || !botInstance.entity) { autoClickTimer = setTimeout(tick, 500); return; }
       if (!clickerState.enabled) { stopAutoClick(); return; }
+      
       const baseDelay = clickerState.manualCooldownMs || Math.round(1000 / getAttackSpeed(botInstance));
       const jitter = Math.floor(Math.random() * 200) - 100;
       const delay = Math.max(200, baseDelay + jitter);
+      
       try {
         const target = botInstance.nearestEntity((e) => {
           if (!e || !e.position) return false;
           if (e.name !== 'armor_stand') return false;
           return botInstance.entity.position.distanceTo(e.position) <= 3.0;
         });
+        
         if (target) {
+          // Смотрим на армор стэнд
+          const targetPos = target.position.offset(0, target.height || 1.8, 0);
+          await botInstance.lookAt(targetPos, true);
+          
+          // Экипируем меч при первом заходе в цикл
+          if (!swordEquipped) {
+            swordEquipped = await equipSword(botInstance);
+          }
+          
           botInstance.attack(target);
+        } else {
+          // Цель потеряна — сбросим флаг, чтобы при следующей цели переэкипировать
+          swordEquipped = false;
         }
-      } catch (e) {}
+      } catch (e) {
+        // Молчим, но сбрасываем флаг на всякий случай
+        swordEquipped = false;
+      }
       autoClickTimer = setTimeout(tick, delay);
     };
+    
     const baseDelay = clickerState.manualCooldownMs || Math.round(1000 / getAttackSpeed(botInstance));
     autoClickTimer = setTimeout(tick, baseDelay);
   }
+
 
   function checkMeow(botInstance, message, sender) {
     const msg = message.toLowerCase();
