@@ -281,7 +281,11 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     let swordEquipped = false;
     
     const tick = async () => {
-      if (!botInstance || !botInstance.entity) { autoClickTimer = setTimeout(tick, 500); return; }
+      if (!botInstance || !botInstance.entity) { 
+        console.log(`[AutoClick] Нет entity, жду 500мс`);
+        autoClickTimer = setTimeout(tick, 500); 
+        return; 
+      }
       if (!clickerState.enabled) { stopAutoClick(); return; }
       
       const baseDelay = clickerState.manualCooldownMs || Math.round(1000 / getAttackSpeed(botInstance));
@@ -296,22 +300,23 @@ function startBot(envPath, configOverrides, startOptions = {}) {
         });
         
         if (target) {
-          // Смотрим на армор стэнд
+          console.log(`[AutoClick] Цель найдена: armor_stand на дистанции ${botInstance.entity.position.distanceTo(target.position).toFixed(1)} блоков`);
           const targetPos = target.position.offset(0, target.height || 1.8, 0);
           await botInstance.lookAt(targetPos, true);
           
-          // Экипируем меч при первом заходе в цикл
           if (!swordEquipped) {
+            console.log(`[AutoClick] Экипирую меч...`);
             swordEquipped = await equipSword(botInstance);
+            console.log(`[AutoClick] Результат экипировки: ${swordEquipped}`);
           }
           
+          console.log(`[AutoClick] Атакую...`);
           botInstance.attack(target);
         } else {
-          // Цель потеряна — сбросим флаг, чтобы при следующей цели переэкипировать
           swordEquipped = false;
         }
       } catch (e) {
-        // Молчим, но сбрасываем флаг на всякий случай
+        console.error(`[AutoClick] Ошибка в тике: ${e.message}`);
         swordEquipped = false;
       }
       autoClickTimer = setTimeout(tick, delay);
