@@ -273,20 +273,28 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     return true;
   }
 
+
   function startAutoClick(botInstance) {
     if (autoClickTimer && autoClickBot === botInstance) return;
     if (autoClickTimer) stopAutoClick();
     autoClickBot = botInstance;
     
+    console.log(`[AutoClick] START: enabled=${clickerState.enabled}, manualCooldownMs=${clickerState.manualCooldownMs}, bot=${botInstance.username}`);
+    
     let swordEquipped = false;
     
     const tick = async () => {
+      console.log(`[AutoClick] TICK: enabled=${clickerState.enabled}, hasEntity=${!!(botInstance && botInstance.entity)}, swordEquipped=${swordEquipped}`);
+      
       if (!botInstance || !botInstance.entity) { 
         console.log(`[AutoClick] Нет entity, жду 500мс`);
         autoClickTimer = setTimeout(tick, 500); 
         return; 
       }
-      if (!clickerState.enabled) { stopAutoClick(); return; }
+      if (!clickerState.enabled) { 
+        console.log(`[AutoClick] Остановлен: clickerState.enabled=false`);
+        stopAutoClick(); return; 
+      }
       
       const baseDelay = clickerState.manualCooldownMs || Math.round(1000 / getAttackSpeed(botInstance));
       const jitter = Math.floor(Math.random() * 200) - 100;
@@ -313,6 +321,7 @@ function startBot(envPath, configOverrides, startOptions = {}) {
           console.log(`[AutoClick] Атакую...`);
           botInstance.attack(target);
         } else {
+          console.log(`[AutoClick] Цель не найдена (armor_stand в радиусе 3 блоков)`);
           swordEquipped = false;
         }
       } catch (e) {
