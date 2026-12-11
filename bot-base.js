@@ -301,9 +301,20 @@ function startBot(envPath, configOverrides, startOptions = {}) {
       const delay = Math.max(200, baseDelay + jitter);
       
       try {
+        // Debug: log all nearby entities once per tick
+        const nearby = botInstance.entities ? Object.values(botInstance.entities)
+          .filter(e => e && e.position && botInstance.entity.position.distanceTo(e.position) <= 5)
+          .map(e => ({ name: e.name, kind: e.kind, type: e.type, pos: e.position, dist: botInstance.entity.position.distanceTo(e.position).toFixed(1) }))
+          : [];
+        if (nearby.length > 0) {
+          console.log('[AutoClick] Nearby entities:', JSON.stringify(nearby));
+        }
+        
         const target = botInstance.nearestEntity((e) => {
           if (!e || !e.position) return false;
-          if (e.name !== 'armor_stand') return false;
+          // More flexible armor_stand matching (case-insensitive, allows variants)
+          const entityName = (e.name || '').toLowerCase();
+          if (!entityName.includes('armor') && !entityName.includes('stand')) return false;
           return botInstance.entity.position.distanceTo(e.position) <= 3.0;
         });
         
