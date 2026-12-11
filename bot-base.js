@@ -249,29 +249,14 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     return null;
   }
 
-  async function equipSword(botInstance) {
-    const sword = findSword(botInstance);
-    if (!sword) return false;
-    
-    if (sword.inHotbar) {
-      // Уже в хотбаре — просто переключаем слот
-      await botInstance.setQuickBarSlot(sword.slot);
-    } else {
-      // В инвентаре — перемещаем в первый свободный слот хотбара (или слот 0)
-      const freeSlot = botInstance.inventory.slots.findIndex((item, i) => i < 9 && !item);
-      const targetSlot = freeSlot >= 0 ? freeSlot : 0;
-      await botInstance.setQuickBarSlot(targetSlot);
-      // Перемещаем меч в хотбар
-      await botInstance.moveItem(sword.slot, targetSlot);
-      await botInstance.setQuickBarSlot(targetSlot);
+    async function equipSword(botInstance) {
+      const sword = findSword(botInstance);
+      if (!sword) return false;
+      
+      // mineflayer's equip() already handles moving from inventory to hotbar and equipping to hand
+      await botInstance.equip(sword.item, 'hand');
+      return true;
     }
-    // Экипируем в руку
-    const item = botInstance.inventory.slots[botInstance.heldItem ? botInstance.heldItem.slot : targetSlot];
-    if (item && SWORD_NAMES.has(item.name)) {
-      await botInstance.equip(item, 'hand');
-    }
-    return true;
-  }
 
 
   function startAutoClick(botInstance) {
