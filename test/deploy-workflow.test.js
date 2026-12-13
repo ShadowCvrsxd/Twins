@@ -126,7 +126,7 @@ check('release assets include project LICENSE', () => {
 check('release assets include local modules and main README', () => {
   const staged = wf.match(/\$files\s*=\s*@\([\s\S]*?\)/);
   assert.ok(staged, '$files staging array present');
-  for (const f of ['player-online.js', 'premium-auth.js', 'README.md']) {
+  for (const f of ['player-online.js', 'premium-auth.js', 'README.md', 'README-RU.md']) {
     assert.ok(staged[0].includes(`'${f}'`), `staged $files includes ${f}`);
   }
 });

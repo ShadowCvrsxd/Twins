@@ -4,12 +4,15 @@ Distributed Minecraft multi-account (twins) framework — control every account 
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE) [![Node](https://img.shields.io/badge/Node-%E2%89%A522.5-brightgreen.svg)](https://nodejs.org) [![Deploy to VPS](https://github.com/ShadowCvrsxd/Twins/actions/workflows/deploy.yml/badge.svg)](https://github.com/ShadowCvrsxd/Twins/actions/workflows/deploy.yml)
 
+Русская версия: [README-RU.md](README-RU.md)
+
 A distributed Minecraft multi-account ("twins") framework controlled entirely from Telegram. A central hub on a VPS relays commands and chat to Mineflayer-based client bots running on local machines, so every account can be driven, watched and duplicated from one chat window.
 
 **Contents**
 
 - [Features](#features)
 - [Quick start](#quick-start)
+- [Windows build: step-by-step setup](#windows-build-step-by-step-setup)
 - [Architecture](#architecture)
 - [Requirements](#requirements)
 - [Install](#install)
@@ -35,6 +38,17 @@ npm run main   # main account (bot-main.js)
 ```
 
 Windows users can download a prebuilt bundle from the rolling [`windows-latest`](https://github.com/ShadowCvrsxd/Twins/releases/tag/windows-latest) release: [twins-windows-portable.zip](https://github.com/ShadowCvrsxd/Twins/releases/download/windows-latest/twins-windows-portable.zip) (portable) or [twins-windows-node.zip](https://github.com/ShadowCvrsxd/Twins/releases/download/windows-latest/twins-windows-node.zip) (needs Node.js installed).
+
+## Windows build: step-by-step setup
+
+1. Download `twins-windows-portable.zip` from the rolling [`windows-latest`](https://github.com/ShadowCvrsxd/Twins/releases/tag/windows-latest) release. Use `twins-windows-node.zip` only if Node.js 22.5+ is already installed.
+2. Unzip it into a separate folder (do not launch from inside the archive).
+3. Copy `.env.client` to `.env` (or to `.env.twin1` and `.env.twin2` for two bots) and fill in `USERNAME`, `PASSWORD`, `MINECRAFT_HOST`, `MINECRAFT_PORT`, `HUB_HOST`, `HUB_PORT`, `BOT_TOKEN`, plus `TWINKS` / `MAIN_ACCOUNT` if needed.
+4. For the Node-required build, run `install.bat` once. For the portable build, skip it — `node.exe` and `node_modules` are already bundled.
+5. Run `run_bot1.bat` and/or `run_bot2.bat` — they use the bundled `.\node.exe` when present.
+6. Check `/status` in Telegram: the bot should appear online. If the connection is refused, open `HUB_PORT` in your firewall.
+
+For a licensed Microsoft account, add `PREMIUM=yes`, `TG_BOT_TOKEN` and `ADMIN_TG_ID` to `.env`. The first start sends the device code to Telegram; later starts are silent. See [README-WINDOWS.md](README-WINDOWS.md).
 
 ## Features
 

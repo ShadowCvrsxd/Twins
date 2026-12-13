@@ -2,7 +2,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE) [![Deploy to VPS](https://github.com/ShadowCvrsxd/Twins/actions/workflows/deploy.yml/badge.svg)](https://github.com/ShadowCvrsxd/Twins/actions/workflows/deploy.yml)
 
-[Main README](README.md)
+[Main README](README.md) · [Русская версия](README-RU.md)
 
 ## Which download do I need?
 
@@ -11,15 +11,15 @@
 
 If unsure, take the portable build.
 
-## Setup
+## Step-by-step setup
 
-1. Unzip the archive to a folder (do not run it from inside the zip).
-2. Copy `.env.client` to `.env` and fill it in:
-   - one bot on this machine → `.env`
-   - two bots on this machine → copy to `.env.twin1` and `.env.twin2` instead
-3. For the Node-required build, run `install.bat` once to install dependencies.
-   **Portable build:** do not run `install.bat`, dependencies and `node.exe` are already included.
-4. Run `run_bot1.bat` and/or `run_bot2.bat`.
+1. Download `twins-windows-portable.zip` from the rolling [`windows-latest`](https://github.com/ShadowCvrsxd/Twins/releases/tag/windows-latest) release. Use `twins-windows-node.zip` only if Node.js 22.5+ is already installed.
+2. Unzip the archive into a separate folder (do not launch it from inside the zip).
+3. Copy `.env.client` to `.env` — one bot on this machine. For two bots, copy it to `.env.twin1` and `.env.twin2` instead.
+4. Fill in the fields: `USERNAME`, `PASSWORD`, `MINECRAFT_HOST`, `MINECRAFT_PORT`, `HUB_HOST`, `HUB_PORT`, `BOT_TOKEN`, plus `TWINKS` / `MAIN_ACCOUNT` if needed. `BOT_TOKEN` is issued by the hub.
+5. For the Node-required build, run `install.bat` once to install dependencies. **Portable build:** do not run it — `node.exe` and `node_modules` are already included.
+6. Run `run_bot1.bat` and/or `run_bot2.bat`. Each launcher uses the bundled `.\node.exe` when present.
+7. Check `/status` in Telegram — the bot should appear online. If the connection is refused, open `HUB_PORT` in your firewall.
 
 ## Environment example
 
