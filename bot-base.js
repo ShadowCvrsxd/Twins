@@ -102,6 +102,41 @@ function formatTabComponent(comp) {
 }
 
 
+function normalizeFooter(text) {
+  if (!text) return '';
+  // Map Unicode small caps to regular Cyrillic
+  const smallCapsMap = {
+    '\u1D04': '\u0441',  // ᴄ -> с
+    '\u1D07': '\u0435',  // ᴇ -> е
+    '\u1D18': '\u0440',  // ᴘ -> р
+    '\u0299': '\u0432',  // ʙ -> в
+    '\u1D0D': '\u043C',  // ᴍ -> м
+    '\u1D0F': '\u043E',  // ᴏ -> о
+    '\u1D00': '\u0430',  // ᴀ -> а
+    '\u1D05': '\u0434',  // ᴅ -> д
+    '\u1D09': '\u0439',  // ᴊ -> й
+    '\u1D0B': '\u043A',  // ᴋ -> к
+    '\u1D0E': '\u043D',  // ᴎ -> н
+    '\u1D10': '\u043E',  // ᴐ -> о
+    '\u1D11': '\u0442',  // ᴑ -> т
+    '\u1D12': '\u0443',  // ᴒ -> у
+    '\u1D13': '\u0432',  // ᴓ -> в
+    '\u1D14': '\u0444',  // ᴔ -> ф
+    '\u1D15': '\u0445',  // ᴕ -> х
+    '\u1D16': '\u0446',  // ᴖ -> ц
+    '\u1D17': '\u0447',  // ᴗ -> ч
+    '\u1D19': '\u0448',  // ᴘ -> ш
+    '\u1D1A': '\u0449',  // ᴙ -> щ
+    '\u1D1B': '\u0442',  // ᴛ -> т (was ь)
+    '\u1D1C': '\u044C',  // ᴜ -> ь
+    '\u1D1D': '\u044D',  // ᴜ -> э
+    '\u1D1E': '\u044E',  // ᴝ -> ю
+    '\u1D1F': '\u044F',  // ᴞ -> я
+    '\u1D20': '\u0432',  // ᴠ -> в
+  };
+  return text.replace(/[\u1D00-\u1D20\u0299]/g, m => smallCapsMap[m] || m);
+}
+
 
 process.on('uncaughtException', (err) => {
   console.error('[Uncaught Exception]:', err.message);
@@ -543,13 +578,20 @@ function startBot(envPath, configOverrides, startOptions = {}) {
               const netherX = f(p.x / 8);
               const netherZ = f(p.z / 8);
 
-              const cleanHeader = lastTabHeader ? lastTabHeader.replace(/§[0-9a-fk-or]/gi, '').replace(/[\ufffd\uFFFD]/g, '') : '';
-              const cleanFooter = lastTabFooter ? lastTabFooter.replace(/§[0-9a-fk-or]/gi, '').replace(/[\ufffd\uFFFD]/g, '') : '';
-              const tabText = `${cleanHeader} ${cleanFooter}`;
+              const cleanFooter = lastTabFooter ? normalizeFooter(lastTabFooter.replace(/§[0-9a-fk-or]/gi, '').replace(/[\ufffd\uFFFD]/g, '')) : '';
               let worldName = 'Неизвестный мир';
-              if (tabText.includes('Мир ферм')) worldName = 'Мир ферм';
-              else if (tabText.includes('Мир построек')) worldName = 'Мир построек';
-              else if (tabText.includes('Мир артов')) worldName = 'Мир артов';
+              // Extract world from footer: "сервер: мир ферм #2" -> use as-is
+              const worldMatch = cleanFooter.match(/сервер:\s*мир\s+([^✂]+)/i);
+              if (worldMatch) {
+                worldName = 'Мир ' + worldMatch[1].charAt(0).toUpperCase() + worldMatch[1].slice(1);
+              } else {
+                // Fallback: check header/footer for known worlds (normalized)
+                const cleanHeader = lastTabHeader ? lastTabHeader.replace(/§[0-9a-fk-or]/gi, '').replace(/[\ufffd\uFFFD]/g, '') : '';
+                const tabText = `${cleanHeader} ${cleanFooter}`;
+                if (tabText.includes('Мир ферм')) worldName = 'Мир ферм';
+                else if (tabText.includes('Мир построек')) worldName = 'Мир построек';
+                else if (tabText.includes('Мир артов')) worldName = 'Мир артов';
+              }
 
               const msg = `📍 *Координаты твинка ${config.username}*\nМир: ${worldName}\n\n🌍 Обычный мир: X: ${x}, Y: ${y}, Z: ${z}\n🔥 Ад (Nether): X: ${netherX}, Z: ${netherZ}`;
 
