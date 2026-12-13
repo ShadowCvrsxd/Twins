@@ -99,6 +99,20 @@ function formatDailyReport(results, date, nowMs = Date.now()) {
   return `📊 Статистика игроков · ${date} · 23:59 Kyiv\n\n<pre>${escapeHtml(table)}</pre>`;
 }
 
+function parseWatchNicks(args) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(args) ? args : []) {
+    const nick = String(raw || '').trim();
+    if (!nick) continue;
+    const key = nick.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(nick);
+  }
+  return out;
+}
+
 function nextReportDelay(rng = Math.random) {
   return 10000 + Math.round(rng() * 5000);
 }
@@ -109,5 +123,6 @@ module.exports = {
   parseOnlineReply,
   classifyPlayer,
   formatDailyReport,
-  nextReportDelay
+  nextReportDelay,
+  parseWatchNicks
 };

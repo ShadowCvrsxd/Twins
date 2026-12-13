@@ -7,7 +7,8 @@ const {
   classifyPlayer,
   formatDailyReport,
   nextReportDelay,
-  kyivDateParts
+  kyivDateParts,
+  parseWatchNicks
 } = require('../player-online.js');
 
 const NOW = Date.parse('2026-12-13T18:41:00+02:00'); // Kyiv, зима = UTC+2
@@ -78,6 +79,11 @@ check('formatDailyReport: таблица со всеми статусами', ()
   }
 });
 
+check('parseWatchNicks: несколько ников, дедуп и пустоты', () => {
+  assert.deepStrictEqual(parseWatchNicks([' Nick1 ', 'nick2', 'NICK1', '', 'Nick3']), ['Nick1', 'nick2', 'Nick3']);
+  assert.deepStrictEqual(parseWatchNicks([]), []);
+});
+
 check('nextReportDelay: границы 10–15 секунд', () => {
   assert.strictEqual(nextReportDelay(() => 0), 10000);
   assert.strictEqual(nextReportDelay(() => 0.999), 14995);
@@ -87,7 +93,7 @@ check('nextReportDelay: границы 10–15 секунд', () => {
 check('source guard: проводка команд и отчёта', () => {
   const hub = fs.readFileSync(path.join(__dirname, '../tg-hub.js'), 'utf8');
   const bot = fs.readFileSync(path.join(__dirname, '../bot-base.js'), 'utf8');
-  for (const needle of ["cmd === '/watchadd'", "cmd === '/watchdel'", "cmd === '/watchlist'", 'online_report', 'nextReportDelay', "'watch_players'", "command: 'watchadd'", "command: 'watchdel'", "command: 'watchlist'", '`/watchadd <ник>` - добавить в отчёт']) {
+  for (const needle of ["cmd === '/watchadd'", "cmd === '/watchdel'", "cmd === '/watchlist'", "cmd === '/watchnow'", 'parseWatchNicks(parts.slice(1))', 'runDailyWatchReport([String(chatId)])', 'online_report', 'nextReportDelay', "'watch_players'", "command: 'watchadd'", "command: 'watchdel'", "command: 'watchlist'", "command: 'watchnow'", '`/watchadd <ник>` - добавить в отчёт']) {
     assert.ok(hub.includes(needle), `в tg-hub.js нет «${needle}»`);
   }
   assert.ok(bot.includes("command.action === 'online'"), 'нет ветки online в bot-base.js');

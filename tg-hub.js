@@ -6,7 +6,7 @@ const { execSync } = require('child_process');
 const { get, set } = require('./db.js');
 const { resolveCommandTarget, removeAliasesForBot, handleMediaUpload, handleMediaGet, isOversizedBody, isBotOwnedByChat, evictBotSocket } = require('./hub-util.js');
 const { relayChatToTelegram, getBotDisplayName, cleanMinecraftText, getMainAccount, getTwinks, forwardResponse, applyBotStatus, mergeTgUser } = require('./utils.js');
-const { kyivDateParts, formatDailyReport, nextReportDelay } = require('./player-online.js');
+const { kyivDateParts, formatDailyReport, nextReportDelay, parseWatchNicks } = require('./player-online.js');
 
 const clients = new Map();
 const pendingReports = new Map();
@@ -311,6 +311,7 @@ const WATCH_KEY = 'watch_players';
 
 let reportReqCounter = 0;
 let lastWatchReportDate = null;
+const watchBusy = new Set();
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function pickWatchBot(chatId) {
@@ -336,28 +337,32 @@ function requestOnlineReport(botName, player, reqId, timeoutMs = 8000) {
   });
 }
 
-async function runDailyWatchReport() {
+async function runDailyWatchReport(targetChats = null) {
   const watch = get(WATCH_KEY, {});
   const date = kyivDateParts(Date.now()).date;
-  for (const [chatId, list] of Object.entries(watch)) {
+  const entries = Object.entries(watch).filter(([chatId]) => !targetChats || targetChats.includes(chatId));
+  for (const [chatId, list] of entries) {
     const nicks = Array.isArray(list) ? list : [];
-    if (!nicks.length) continue;
-    const results = [];
-    for (const nick of nicks) {
-      const botName = pickWatchBot(chatId);
-      if (!botName) {
-        results.push({ player: nick, error: 'no_bot' });
-        continue;
-      }
-      const reqId = `wr_${Date.now()}_${++reportReqCounter}`;
-      const data = await requestOnlineReport(botName, nick, reqId);
-      results.push({ player: nick, data: data && !data.error ? data : null, error: data ? null : 'no_data' });
-      await sleep(nextReportDelay());
-    }
+    if (!nicks.length || watchBusy.has(chatId)) continue;
+    watchBusy.add(chatId);
     try {
+      const results = [];
+      for (const nick of nicks) {
+        const botName = pickWatchBot(chatId);
+        if (!botName) {
+          results.push({ player: nick, error: 'no_bot' });
+          continue;
+        }
+        const reqId = `wr_${Date.now()}_${++reportReqCounter}`;
+        const data = await requestOnlineReport(botName, nick, reqId);
+        results.push({ player: nick, data: data && !data.error ? data : null, error: data ? null : 'no_data' });
+        await sleep(nextReportDelay());
+      }
       await sendMessage(chatId, formatDailyReport(results, date), 'HTML');
     } catch (e) {
       console.error(`[Watch] Не удалось отправить отчёт в ${chatId}:`, e.message);
+    } finally {
+      watchBusy.delete(chatId);
     }
   }
 }
@@ -532,9 +537,10 @@ async function initBotMenu() {
       { command: 'autorepoff', description: 'Выкл. авто-респекты (/autorepoff <алиас>)' },
       { command: 'status', description: 'Статус привязанных ботов' },
       { command: 'players', description: 'Список игроков онлайн (/players <бот>)' },
-      { command: 'watchadd', description: 'В отчёт за день (/watchadd <ник>)' },
-      { command: 'watchdel', description: 'Из отчёта за день (/watchdel <ник>)' },
+      { command: 'watchadd', description: 'В отчёт за день (/watchadd <ник> [ник...])' },
+      { command: 'watchdel', description: 'Из отчёта за день (/watchdel <ник> [ник...])' },
       { command: 'watchlist', description: 'Список отчёта за день (23:59 Kyiv)' },
+      { command: 'watchnow', description: 'Вызвать отчёт сейчас (/watchnow)' },
       { command: 'spamlist', description: 'Список спам-задач' },
       { command: 'addspam', description: 'Добавить спам (/addspam <алиас> <сек> <текст>)' },
       { command: 'delspam', description: 'Удалить спам-задачу (/delspam <алиас> <номер>)' },
@@ -591,7 +597,7 @@ async function poll() {
         const cmd = parts[0].toLowerCase();
 
         if (cmd === '/start') {
-          let msg = '🤖 *Twins Telegram Hub*\n\nТвой Telegram зарегистрирован как основной.\n\nКоманды управления:\n`/addtwin <ник>` - привязать твинка\n`/deltwin <ник>` - отвязать твинка\n`/alias <бот> <алиас>` - задать алиас\n`/unalias <алиас>` - удалить алиас\n`/starttwin <алиас>` - запустить твинка\n`/stoptwin <алиас>` - остановить твинка\n`/startmain` - запустить мейн-бота\n`/stopmain` - остановить мейн-бота\n`/status` - список и статус ботов\n`/players <бот>` - онлайн игроков\n`/watchadd <ник>` - добавить в отчёт за день\n`/watchdel <ник>` - убрать из отчёта\n`/watchlist` - список отчёта (23:59 Kyiv)\n`/chat <алиас> <текст>` - написать в чат\n`/meowon <алиас>` - вкл. мяуканье\n`/meowoff <алиас>` - выкл. мяуканье\n`/meowcd <алиас> <время>` - кулдаун мяуканья\n`/autorepon <алиас>` - вкл. авто-респекты\n`/autorepoff <алиас>` - выкл. авто-респекты\n`/spamlist <алиас>` - список спам-задач\n`/addspam <алиас> <сек> <текст>` - добавить спам-задачу\n`/delspam <алиас> <номер>` - удалить спам-задачу\n`/autoclickon <алиас>` - вкл. автокликер\n`/autoclickoff <алиас>` - выкл. автокликер\n`/setswing <алиас> <мс|auto>` - тайминг удара\n`/pos <алиас>` - координаты твинка\n`/mainstreamallon` - дублировать ВЕСЬ чат мейна\n`/mainstreamalloff` - только сообщения с ником мейна\n`/stopspam` - остановить спам';
+          let msg = '🤖 *Twins Telegram Hub*\n\nТвой Telegram зарегистрирован как основной.\n\nКоманды управления:\n`/addtwin <ник>` - привязать твинка\n`/deltwin <ник>` - отвязать твинка\n`/alias <бот> <алиас>` - задать алиас\n`/unalias <алиас>` - удалить алиас\n`/starttwin <алиас>` - запустить твинка\n`/stoptwin <алиас>` - остановить твинка\n`/startmain` - запустить мейн-бота\n`/stopmain` - остановить мейн-бота\n`/status` - список и статус ботов\n`/players <бот>` - онлайн игроков\n`/watchadd <ник>` - добавить в отчёт (можно несколько через пробел)\n`/watchdel <ник>` - убрать из отчёта (несколько через пробел)\n`/watchlist` - список отчёта (23:59 Kyiv)\n`/watchnow` - вызвать отчёт сейчас\n`/chat <алиас> <текст>` - написать в чат\n`/meowon <алиас>` - вкл. мяуканье\n`/meowoff <алиас>` - выкл. мяуканье\n`/meowcd <алиас> <время>` - кулдаун мяуканья\n`/autorepon <алиас>` - вкл. авто-респекты\n`/autorepoff <алиас>` - выкл. авто-респекты\n`/spamlist <алиас>` - список спам-задач\n`/addspam <алиас> <сек> <текст>` - добавить спам-задачу\n`/delspam <алиас> <номер>` - удалить спам-задачу\n`/autoclickon <алиас>` - вкл. автокликер\n`/autoclickoff <алиас>` - выкл. автокликер\n`/setswing <алиас> <мс|auto>` - тайминг удара\n`/pos <алиас>` - координаты твинка\n`/mainstreamallon` - дублировать ВЕСЬ чат мейна\n`/mainstreamalloff` - только сообщения с ником мейна\n`/stopspam` - остановить спам';
           if (isAdmin(chatId)) {
             msg += '\n\n👑 *Админ-панель:*\nСтатус регистрации: ' + (isRegistrationLocked() ? '🔴 Заблокирована' : '🟢 Открыта') + '\n`/lock` - заблокировать\n`/unlock` - разблокировать\n`/users` - список юзеров\n`/testserver` - на тестовый\n`/mainserver` - на основной';
           }
@@ -1404,26 +1410,43 @@ async function poll() {
 
           await sendMessage(chatId, `🔍 Запрос списка игроков отправлен для *${targetBot}*... Ожидайте ответ.`);
         }
-          else if (cmd === '/watchadd' || cmd === '/watchdel' || cmd === '/watchlist') {
+          else if (cmd === '/watchadd' || cmd === '/watchdel' || cmd === '/watchlist' || cmd === '/watchnow') {
             const watch = get(WATCH_KEY, {});
             const list = Array.isArray(watch[chatId]) ? watch[chatId] : [];
             if (cmd === '/watchlist') {
-              await sendMessage(chatId, list.length ? `👀 Список игроков: ${list.join(', ')}` : '👀 Список пуст.');
+              await sendMessage(chatId, list.length ? `👀 Список (${list.length}): ${list.join(', ')}` : '👀 Список пуст.');
               continue;
             }
-            const nick = (parts[1] || '').trim();
-            if (!nick) {
-              await sendMessage(chatId, '❌ Укажи ник: /watchadd <ник>');
+            if (cmd === '/watchnow') {
+              if (watchBusy.has(String(chatId))) {
+                await sendMessage(chatId, '⏳ Отчёт уже собирается.');
+                continue;
+              }
+              await sendMessage(chatId, `⏳ Собираю отчёт по ${list.length} игрокам...`);
+              runDailyWatchReport([String(chatId)]).catch(e => console.error('[Watch] Ошибка ручного отчёта:', e.message));
               continue;
             }
-            const exists = list.some(n => n.toLowerCase() === nick.toLowerCase());
-            const next = cmd === '/watchadd'
-              ? (exists ? list : [...list, nick])
-              : list.filter(n => n.toLowerCase() !== nick.toLowerCase());
+            const nicks = parseWatchNicks(parts.slice(1));
+            if (!nicks.length) {
+              await sendMessage(chatId, '❌ Укажи ник(и), например: /watchadd Nick1 Nick2');
+              continue;
+            }
+            let next = [...list];
+            let changed = 0;
+            if (cmd === '/watchadd') {
+              for (const nick of nicks) {
+                if (!next.some(n => n.toLowerCase() === nick.toLowerCase())) {
+                  next.push(nick);
+                  changed++;
+                }
+              }
+            } else {
+              const doomed = new Set(nicks.map(n => n.toLowerCase()));
+              next = list.filter(n => !doomed.has(n.toLowerCase()));
+              changed = list.length - next.length;
+            }
             set(WATCH_KEY, { ...watch, [chatId]: next });
-            await sendMessage(chatId, cmd === '/watchadd'
-              ? (exists ? `ℹ️ ${nick} уже в списке.` : `✅ ${nick} добавлен.`)
-              : (exists ? `✅ ${nick} удалён.` : `ℹ️ ${nick} не был в списке.`));
+            await sendMessage(chatId, `${cmd === '/watchadd' ? '✅ Добавлено' : '✅ Удалено'}: ${changed}. В списке ${next.length}.`);
           }
       }
     }
