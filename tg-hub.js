@@ -314,6 +314,27 @@ let lastWatchReportDate = null;
 const watchBusy = new Set();
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function reconstructFromEntities(text, entities) {
+  if (!entities || !entities.length) return text;
+  const sorted = [...entities].sort((a, b) => a.offset - b.offset);
+  let out = '';
+  let last = 0;
+  for (const e of sorted) {
+    out += text.slice(last, e.offset);
+    const segment = text.slice(e.offset, e.offset + e.length);
+    if (e.type === 'italic') out += '_' + segment + '_';
+    else if (e.type === 'bold') out += '__' + segment + '__';
+    else if (e.type === 'code') out += '`' + segment + '`';
+    else if (e.type === 'pre') out += '```' + segment + '```';
+    else if (e.type === 'strikethrough') out += '~' + segment + '~';
+    else if (e.type === 'underline') out += '__' + segment + '__';
+    else out += segment;
+    last = e.offset + e.length;
+  }
+  out += text.slice(last);
+  return out;
+}
+
 function pickWatchBot(chatId) {
   const approved = get('links_approved', {})[chatId] || [];
   const bots = Array.isArray(approved) ? approved : [];
@@ -593,7 +614,8 @@ async function poll() {
         const merged = mergeTgUser(tgUsers, chatId, update.message.from, update.message.chat && update.message.chat.type);
         if (merged) writeJSON('tg_users', merged);
         console.log('[Bridge Debug] Получено сообщение:', text);
-        const parts = text.split(/\s+/);
+        const reconstructed = reconstructFromEntities(text, update.message.entities);
+        const parts = reconstructed.split(/\s+/);
         const cmd = parts[0].toLowerCase();
 
         if (cmd === '/start') {
