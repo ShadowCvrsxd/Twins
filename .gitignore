@@ -32,4 +32,5 @@ setup-warp.sh
 test/artifacts/
 
 media/
+auth-cache/
 

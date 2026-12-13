@@ -6,6 +6,7 @@ const WebSocket = require('ws');
 const { get, set } = require('./db.js');
 const { loadFeatureState, saveFeatureState, sanitizeSpamTasks, formatSpamList } = require('./feature-state.js');
 const { parseOnlineReply } = require('./player-online.js');
+const { isPremiumEnabled, profilesFolderFor, msaCodeMessage } = require('./premium-auth.js');
 
 // ponytail: автокликер
 function getAttackSpeed(bot) {
@@ -184,6 +185,13 @@ function startBot(envPath, configOverrides, startOptions = {}) {
 
   if (!configOverrides.isMain) {
     config.loadInternalChunks = true;
+  }
+
+  if (isPremiumEnabled(process.env.PREMIUM)) {
+    config.auth = 'microsoft';
+    config.profilesFolder = profilesFolderFor(__dirname, config.username);
+    config.onMsaCode = data => console.log(msaCodeMessage(data));
+    console.log(`[Premium] Microsoft-авторизация включена. Код запросит в консоли при первом входе. Кэш: ${config.profilesFolder}`);
   }
 
   const PASSWORD = process.env.PASSWORD;
