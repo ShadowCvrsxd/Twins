@@ -11,10 +11,11 @@ function profilesFolderFor(baseDir, username) {
   return path.join(baseDir, 'auth-cache', safe);
 }
 
-function msaCodeMessage(data) {
+function msaCodeMessage(data, username) {
   const uri = (data && (data.verification_uri || data.verificationUri)) || 'https://microsoft.com/link';
   const code = (data && (data.user_code || data.userCode)) || '';
-  return `🔐 PREMIUM: открой ${uri} и введи код ${code}`;
+  const account = username ? ` (${username})` : '';
+  return `🔐 PREMIUM${account}: открой ${uri} и введи код ${code}`;
 }
 
 module.exports = { isPremiumEnabled, profilesFolderFor, msaCodeMessage };

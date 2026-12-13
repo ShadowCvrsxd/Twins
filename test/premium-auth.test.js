@@ -18,16 +18,17 @@ check('token cache folder is per account and path-safe', () => {
   assert.strictEqual(profilesFolderFor('/repo', 'a/b c'), path.join('/repo', 'auth-cache', 'a_b_c'));
 });
 
-check('device-code message contains link and code', () => {
-  const msg = msaCodeMessage({ verification_uri: 'https://microsoft.com/link', user_code: 'ABCD1234' });
+check('device-code message contains link, code and account', () => {
+  const msg = msaCodeMessage({ verification_uri: 'https://microsoft.com/link', user_code: 'ABCD1234' }, 'AlexZTI_');
   assert.ok(msg.includes('https://microsoft.com/link'));
   assert.ok(msg.includes('ABCD1234'));
+  assert.ok(msg.includes('AlexZTI_'));
 });
 
 check('source guard: PREMIUM wiring and gitignore', () => {
   const bot = fs.readFileSync(path.join(__dirname, '../bot-base.js'), 'utf8');
   const ignore = fs.readFileSync(path.join(__dirname, '../.gitignore'), 'utf8');
-  for (const needle of ['isPremiumEnabled(process.env.PREMIUM)', "config.auth = 'microsoft'", 'config.profilesFolder', 'config.onMsaCode']) {
+  for (const needle of ['isPremiumEnabled(process.env.PREMIUM)', "config.auth = 'microsoft'", 'config.profilesFolder', 'config.onMsaCode', 'notifyPremiumCode', 'ADMIN_TG_ID']) {
     assert.ok(bot.includes(needle), `в bot-base.js нет «${needle}»`);
   }
   assert.ok(ignore.includes('auth-cache/'), 'auth-cache/ не в .gitignore');

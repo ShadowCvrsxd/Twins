@@ -105,7 +105,7 @@ Never commit real `.env*` files; the committed templates (`.env.example`, `.env.
 | `TWINKS` | client bots | Comma-separated list of twin nicknames this client controls. |
 | `MAIN_ACCOUNT` | client bots | Nickname of the main account. |
 | `DEBUG_WS` | client bots | Set to `1` for verbose WebSocket command dumps in the log (off by default). |
-| `PREMIUM` | client bots | Set to `yes` / `true` / `1` to log in via a licensed Microsoft account. First run prints a device-code link and code in the bot console; tokens are cached in `auth-cache/<nick>/`, so later starts are unattended. Without it, bots use offline login plus the in-game `/login` flow. One Microsoft account per nickname. |
+| `PREMIUM` | client bots | Set to `yes` / `true` / `1` to log in via a licensed Microsoft account. When authorization is needed, the device-code link and code are sent to `ADMIN_TG_ID` via `TG_BOT_TOKEN` (also printed in the bot console). Once authorized, tokens are cached in `auth-cache/<nick>/` and later starts are silent. Without the flag, bots use offline login plus the in-game `/login` flow. One Microsoft account per nickname. |
 | `DB_PATH` | `db.js` | Path to the SQLite KV database (default `twins.db`). |
 | `DB_JSON_PATH` | `db.js` | Path to the JSON fallback store (default `twins_store.json`). |
 | `USER_SYSTEMD` | hub | Set to `true` so `/startmain`/`/stopmain` use `systemctl --user` instead of `sudo systemctl`. |

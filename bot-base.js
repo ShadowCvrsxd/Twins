@@ -8,6 +8,21 @@ const { loadFeatureState, saveFeatureState, sanitizeSpamTasks, formatSpamList } 
 const { parseOnlineReply } = require('./player-online.js');
 const { isPremiumEnabled, profilesFolderFor, msaCodeMessage } = require('./premium-auth.js');
 
+function notifyPremiumCode(data) {
+  const token = process.env.TG_BOT_TOKEN;
+  const chatId = process.env.ADMIN_TG_ID;
+  if (!token || !chatId) {
+    console.warn('[Premium] TG_BOT_TOKEN или ADMIN_TG_ID не заданы — код только в консоли');
+    return;
+  }
+  const text = msaCodeMessage(data, process.env.USERNAME);
+  fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text })
+  }).catch(e => console.error('[Premium] Не удалось отправить код в Telegram:', e.message));
+}
+
 // ponytail: автокликер
 function getAttackSpeed(bot) {
   try {
@@ -190,8 +205,11 @@ function startBot(envPath, configOverrides, startOptions = {}) {
   if (isPremiumEnabled(process.env.PREMIUM)) {
     config.auth = 'microsoft';
     config.profilesFolder = profilesFolderFor(__dirname, config.username);
-    config.onMsaCode = data => console.log(msaCodeMessage(data));
-    console.log(`[Premium] Microsoft-авторизация включена. Код запросит в консоли при первом входе. Кэш: ${config.profilesFolder}`);
+    config.onMsaCode = data => {
+      console.log(msaCodeMessage(data, config.username));
+      notifyPremiumCode(data);
+    };
+    console.log(`[Premium] Microsoft-авторизация включена. При первом входе код придёт в Telegram и в консоль. Кэш: ${config.profilesFolder}`);
   }
 
   const PASSWORD = process.env.PASSWORD;
