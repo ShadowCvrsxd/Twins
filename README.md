@@ -60,7 +60,7 @@ For a licensed Microsoft account, add `PREMIUM=yes`, `TG_BOT_TOKEN` and `ADMIN_T
 - **Telegram media relay** — GIFs from Telegram are uploaded to uguu.se (live ~3 h, embeddable in Discord); if uguu is unavailable, the hub serves the file itself via `MEDIA_BASE_URL/media/<name>.<ext>`. mp4 "animations" are converted to real GIFs with ffmpeg (15 s / 480 px / 15 fps caps); without ffmpeg installed the mp4 is sent as is.
 - **Reconnect watchdog** — client bots keep watch on the WebSocket bridge and re-join the server after drops.
 - **`/status`** — one command lists every bound bot and whether it is online.
-- **Daily player report** — maintain a per-chat watchlist with `/watchadd`, `/watchdel`, `/watchlist` (both add and delete accept several nicks at once); at 23:59 (Europe/Kyiv) the hub queries the server's `/online <nick>` through an online bot and sends a table showing who logged in that day, with login/logout times. `/watchnow` triggers the same report manually. Requests to the server are spaced by a random 10–15 s.
+- **Daily player report** — maintain a per-chat watchlist with `/watchadd`, `/watchdel`, `/watchlist` (both add and delete accept several nicks at once); at 22:00 (Europe/Kyiv) the hub queries the server's `/online <nick>` through an online bot and sends a table showing who logged in that day, with login/logout times. `/watchnow` triggers the same report manually. Requests to the server are spaced by a random 10–15 s.
 
 ## Architecture
 

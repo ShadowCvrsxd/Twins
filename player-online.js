@@ -96,7 +96,7 @@ function formatDailyReport(results, date, nowMs = Date.now()) {
     return cells.map((v, i) => String(v).slice(0, widths[i]).padEnd(widths[i])).join(' ').trimEnd();
   });
   const table = [head, sep, ...rows].join('\n');
-  return `📊 Статистика игроков · ${date} · 23:59 Kyiv\n\n<pre>${escapeHtml(table)}</pre>`;
+  return `📊 Статистика игроков · ${date} · 22:00 Kyiv\n\n<pre>${escapeHtml(table)}</pre>`;
 }
 
 function parseWatchNicks(args) {
