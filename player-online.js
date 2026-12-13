@@ -103,12 +103,12 @@ function parseWatchNicks(args) {
   const out = [];
   const seen = new Set();
   for (const raw of Array.isArray(args) ? args : []) {
-    const nick = String(raw || '').trim();
-    if (!nick) continue;
-    const key = nick.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(nick);
+    for (const nick of String(raw || '').split(/\s+/).map(s => s.trim()).filter(Boolean)) {
+      const key = nick.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(nick);
+    }
   }
   return out;
 }

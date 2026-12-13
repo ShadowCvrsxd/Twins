@@ -593,7 +593,7 @@ async function poll() {
         const merged = mergeTgUser(tgUsers, chatId, update.message.from, update.message.chat && update.message.chat.type);
         if (merged) writeJSON('tg_users', merged);
         console.log('[Bridge Debug] Получено сообщение:', text);
-        const parts = text.split(' ');
+        const parts = text.split(/\s+/);
         const cmd = parts[0].toLowerCase();
 
         if (cmd === '/start') {
