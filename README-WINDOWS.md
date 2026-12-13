@@ -37,6 +37,18 @@ TWINKS=AlexZTI_Twin,AlexZTI_Twin1
 
 `BOT_TOKEN` is a secret. Never share the filled `.env` file. There is no `BOT_NAME` setting.
 
+## Premium account
+
+To log in with a licensed Microsoft account, add to `.env`:
+
+```
+PREMIUM=yes
+TG_BOT_TOKEN=your_telegram_bot_token
+ADMIN_TG_ID=your_telegram_id
+```
+
+On the first start the bot sends a Microsoft link and code to `ADMIN_TG_ID` in Telegram; open the link and enter the code in the browser. After that the token is cached in `auth-cache/<nick>/` and later starts need no confirmation. Without `PREMIUM=yes`, the bot joins offline and uses the in-game `/login` flow. One Microsoft account per nickname.
+
 ## Troubleshooting
 
 - `node --version` fails or prints below 22.5 → install Node.js 22.5+ or use the portable build.

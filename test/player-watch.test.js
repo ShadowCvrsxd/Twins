@@ -72,7 +72,7 @@ check('formatDailyReport: таблица со всеми статусами', ()
     { player: 'Grinder_228', data: { online: false, lastLoginRaw: '2026-12-12', lastLogoutRaw: '2026-12-12' } },
     { player: 'NoBot', error: 'no_bot' }
   ];
-  const text = formatDailyReport(rows, '2026-12-13');
+  const text = formatDailyReport(rows, '2026-12-13', NOW);
   for (const needle of ['Статистика игроков', 'AlexZTI_', 'Grinder_228', 'NoBot', '✅', '❌', '⚠️', '<pre>']) {
     assert.ok(text.includes(needle), `нет «${needle}» в отчёте`);
   }

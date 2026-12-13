@@ -123,6 +123,14 @@ check('release assets include project LICENSE', () => {
   assert.ok(/\$files\s*=\s*@\([\s\S]*?'LICENSE'[\s\S]*?\)/.test(staged[0]), 'staged $files includes LICENSE');
 });
 
+check('release assets include local modules and main README', () => {
+  const staged = wf.match(/\$files\s*=\s*@\([\s\S]*?\)/);
+  assert.ok(staged, '$files staging array present');
+  for (const f of ['player-online.js', 'premium-auth.js', 'README.md']) {
+    assert.ok(staged[0].includes(`'${f}'`), `staged $files includes ${f}`);
+  }
+});
+
 check('release is published to the rolling windows-latest tag', () => {
   assert.ok(wf.includes('gh release delete'), 'delete release command');
   assert.ok(wf.includes('gh release upload'), 'upload command');
