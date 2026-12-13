@@ -5,6 +5,7 @@ const path = require('path');
 const WebSocket = require('ws');
 const { get, set } = require('./db.js');
 const { loadFeatureState, saveFeatureState, sanitizeSpamTasks, formatSpamList } = require('./feature-state.js');
+const { parseOnlineReply } = require('./player-online.js');
 
 // ponytail: автокликер
 function getAttackSpeed(bot) {
@@ -242,6 +243,7 @@ function startBot(envPath, configOverrides, startOptions = {}) {
 
   let nextRespectTime = 0;
   let respectTarget = null;
+  let pendingOnline = null;
   let isRespectFailed = false;
   let lastTabHeader = null;
   let lastTabFooter = null;
@@ -419,6 +421,15 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     }
   }
 
+  function finishPendingOnline() {
+    const pending = pendingOnline;
+    if (!pending) return;
+    pendingOnline = null;
+    clearTimeout(pending.timer);
+    const data = parseOnlineReply(pending.lines, pending.player);
+    sendToHub({ type: 'online_report', reqId: pending.reqId, player: pending.player, data });
+  }
+
   // ponytail: WebSocket соединение для получения команд из хаба; сокет живёт независимо от бота
   function connectToHub() {
     if (hubSocket && (hubSocket.readyState === WebSocket.OPEN || hubSocket.readyState === WebSocket.CONNECTING)) {
@@ -492,6 +503,17 @@ function startBot(envPath, configOverrides, startOptions = {}) {
                 msg = msg + `\n\n📌 Footer: ${cleanFooter}`;
               }
               sendToHub({ type: 'response', text: msg, chatId: command.chatId });
+            }
+        } else if (command.action === 'online') {
+            const reqId = command.reqId;
+            const player = String(command.player || '').trim();
+            if (!bot || !player) {
+              sendToHub({ type: 'online_report', reqId, player, data: null, error: 'bot_offline' });
+            } else {
+              if (pendingOnline) clearTimeout(pendingOnline.timer);
+              pendingOnline = { reqId, player, lines: [] };
+              pendingOnline.timer = setTimeout(finishPendingOnline, 7000);
+              bot.chat(`/online ${player}`);
             }
         } else if (command.action === 'switchServer') {
             const { host, port } = command;
@@ -1052,6 +1074,11 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     });
 
     bot.on('messagestr', (message) => {
+      if (pendingOnline && (/Игрок|прошло|последний (вход|выход)/i.test(message) || message.toLowerCase().includes(pendingOnline.player.toLowerCase()))) {
+        pendingOnline.lines.push(message);
+        if (/Последний\s+вход/i.test(message)) finishPendingOnline();
+        return;
+      }
       const msg = message.trim().toLowerCase();
       if (msg.includes('/login') || msg.includes('авторизуйтесь')) {
         bot.chat(`/login ${PASSWORD}`);
@@ -1085,6 +1112,11 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     bot.on('end', (reason) => {
       if (bot !== null && self !== bot) return; // ponytail: 'end' от устаревшего инстанса — новый уже живёт
       stopAutoClick();
+      if (pendingOnline) {
+        sendToHub({ type: 'online_report', reqId: pendingOnline.reqId, player: pendingOnline.player, data: null, error: 'bot_offline' });
+        clearTimeout(pendingOnline.timer);
+        pendingOnline = null;
+      }
       // ponytail: принудительно убиваем сокет, чтобы сервер не держал соединение
       if (bot && bot._client) {
           try { bot._client.end(); } catch (e) {}

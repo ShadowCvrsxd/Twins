@@ -6,8 +6,10 @@ const { execSync } = require('child_process');
 const { get, set } = require('./db.js');
 const { resolveCommandTarget, removeAliasesForBot, handleMediaUpload, handleMediaGet, isOversizedBody, isBotOwnedByChat, evictBotSocket } = require('./hub-util.js');
 const { relayChatToTelegram, getBotDisplayName, cleanMinecraftText, getMainAccount, getTwinks, forwardResponse, applyBotStatus, mergeTgUser } = require('./utils.js');
+const { kyivDateParts, formatDailyReport, nextReportDelay } = require('./player-online.js');
 
 const clients = new Map();
+const pendingReports = new Map();
 
 require('dotenv').config();
 
@@ -257,6 +259,15 @@ wss.on('connection', (socket, req) => {
                 return;
             }
 
+            if (message.type === 'online_report') {
+                const resolve = pendingReports.get(message.reqId);
+                if (resolve) {
+                    pendingReports.delete(message.reqId);
+                    resolve(message.data || null);
+                }
+                return;
+            }
+
             if (message.type === 'status') {
                 applyBotStatus(message, socket, { get, set });
                 return;
@@ -296,7 +307,73 @@ const ALIASES_FILE = 'bot_aliases';
 const LOCK_FILE = 'registration_lock';
 const MEOW_FILE = 'meow_settings';
 const AUTORESPECT_FILE = 'autorespect_settings';
+const WATCH_KEY = 'watch_players';
 
+let reportReqCounter = 0;
+let lastWatchReportDate = null;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function pickWatchBot(chatId) {
+  const approved = get('links_approved', {})[chatId] || [];
+  const bots = Array.isArray(approved) ? approved : [];
+  const connected = bots.filter(b => clients.has(String(b).toLowerCase()));
+  if (connected.length) return connected[0];
+  const statuses = get('bots_status', {});
+  const online = bots.filter(b => statuses[String(b).toLowerCase()] && statuses[String(b).toLowerCase()].online);
+  online.sort((a, b) => (statuses[String(a).toLowerCase()].onlineSince || 0) - (statuses[String(b).toLowerCase()].onlineSince || 0));
+  return online[0] || null;
+}
+
+function requestOnlineReport(botName, player, reqId, timeoutMs = 8000) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { pendingReports.delete(reqId); resolve(null); }, timeoutMs);
+    pendingReports.set(reqId, data => { clearTimeout(timer); resolve(data); });
+    if (!sendCommand(botName, { action: 'online', player, reqId })) {
+      clearTimeout(timer);
+      pendingReports.delete(reqId);
+      resolve(null);
+    }
+  });
+}
+
+async function runDailyWatchReport() {
+  const watch = get(WATCH_KEY, {});
+  const date = kyivDateParts(Date.now()).date;
+  for (const [chatId, list] of Object.entries(watch)) {
+    const nicks = Array.isArray(list) ? list : [];
+    if (!nicks.length) continue;
+    const results = [];
+    for (const nick of nicks) {
+      const botName = pickWatchBot(chatId);
+      if (!botName) {
+        results.push({ player: nick, error: 'no_bot' });
+        continue;
+      }
+      const reqId = `wr_${Date.now()}_${++reportReqCounter}`;
+      const data = await requestOnlineReport(botName, nick, reqId);
+      results.push({ player: nick, data: data && !data.error ? data : null, error: data ? null : 'no_data' });
+      await sleep(nextReportDelay());
+    }
+    try {
+      await sendMessage(chatId, formatDailyReport(results, date), 'HTML');
+    } catch (e) {
+      console.error(`[Watch] Не удалось отправить отчёт в ${chatId}:`, e.message);
+    }
+  }
+}
+
+function startWatchScheduler() {
+  setInterval(() => {
+    const { date, time } = kyivDateParts(Date.now());
+    if (lastWatchReportDate === date) return;
+    const watch = get(WATCH_KEY, {});
+    const maxCount = Math.max(0, ...Object.values(watch).map(v => Array.isArray(v) ? v.length : 0));
+    const startMinute = 59 - Math.ceil(maxCount * 13 / 60);
+    if (time !== `23:${String(startMinute).padStart(2, '0')}`) return;
+    lastWatchReportDate = date;
+    runDailyWatchReport().catch(e => console.error('[Watch] Ошибка отчёта:', e.message));
+  }, 60000);
+}
 
 const ADMIN_ID = process.env.ADMIN_TG_ID ? process.env.ADMIN_TG_ID.trim() : '';
 
@@ -1324,6 +1401,27 @@ async function poll() {
 
           await sendMessage(chatId, `🔍 Запрос списка игроков отправлен для *${targetBot}*... Ожидайте ответ.`);
         }
+          else if (cmd === '/watchadd' || cmd === '/watchdel' || cmd === '/watchlist') {
+            const watch = get(WATCH_KEY, {});
+            const list = Array.isArray(watch[chatId]) ? watch[chatId] : [];
+            if (cmd === '/watchlist') {
+              await sendMessage(chatId, list.length ? `👀 Список игроков: ${list.join(', ')}` : '👀 Список пуст.');
+              continue;
+            }
+            const nick = (parts[1] || '').trim();
+            if (!nick) {
+              await sendMessage(chatId, '❌ Укажи ник: /watchadd <ник>');
+              continue;
+            }
+            const exists = list.some(n => n.toLowerCase() === nick.toLowerCase());
+            const next = cmd === '/watchadd'
+              ? (exists ? list : [...list, nick])
+              : list.filter(n => n.toLowerCase() !== nick.toLowerCase());
+            set(WATCH_KEY, { ...watch, [chatId]: next });
+            await sendMessage(chatId, cmd === '/watchadd'
+              ? (exists ? `ℹ️ ${nick} уже в списке.` : `✅ ${nick} добавлен.`)
+              : (exists ? `✅ ${nick} удалён.` : `ℹ️ ${nick} не был в списке.`));
+          }
       }
     }
   } catch (e) {
@@ -1333,5 +1431,6 @@ async function poll() {
 }
 
 console.log('[Bridge Debug] Вызываю функцию poll()...');
+startWatchScheduler();
 poll();
 console.log('[Bridge Debug] Конец файла достигнут.');
