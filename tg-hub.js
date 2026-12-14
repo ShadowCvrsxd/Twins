@@ -782,14 +782,25 @@ async function poll() {
             continue;
           }
           const approved = readJSON(APPROVED_FILE);
-          const entries = Object.entries(approved);
-          if (entries.length === 0) {
-            await sendMessage(chatId, '📭 Нет зарегистрированных пользователей с привязанными твинками.');
+          const mainsApproved = readJSON(MAINS_APPROVED_FILE);
+          const twinEntries = Object.entries(approved);
+          const mainEntries = Object.entries(mainsApproved);
+          if (twinEntries.length === 0 && mainEntries.length === 0) {
+            await sendMessage(chatId, '📭 Нет зарегистрированных пользователей с привязанными твинками или мейнами.');
           } else {
             let msg = `👑 *Админ-панель: Список пользователей*\n\n`;
-            entries.forEach(([uid, bots]) => {
-              msg += `• Чат ID: \`${uid}\`\n  Твинки: ${bots.join(', ')}\n\n`;
-            });
+            if (twinEntries.length > 0) {
+              msg += `*Твинки:*\n`;
+              twinEntries.forEach(([uid, bots]) => {
+                msg += `• Чат ID: \`${uid}\`\n  Твинки: ${bots.join(', ')}\n\n`;
+              });
+            }
+            if (mainEntries.length > 0) {
+              msg += `*Мейны:*\n`;
+              mainEntries.forEach(([uid, bots]) => {
+                msg += `• Чат ID: \`${uid}\`\n  Мейны: ${bots.join(', ')}\n\n`;
+              });
+            }
             await sendMessage(chatId, msg);
           }
         }
