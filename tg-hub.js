@@ -498,13 +498,14 @@ async function requestPlayersReport(botName, reqId, timeoutMs = 10000) {
 }
 
 function startPlaytimeScheduler() {
-  setInterval(() => {
-    const { time } = kyivDateParts(Date.now());
-    const [h, m] = time.split(':').map(Number);
-    if (m % 10 === 0) {
+  function scheduleNext() {
+    const delay = 3 * 60 * 1000 + Math.random() * 4 * 60 * 1000; // 3-7 min
+    setTimeout(() => {
       pollWatchPlayers().catch(e => console.error('[WatchPlaytime] Ошибка опроса:', e.message));
-    }
-  }, 60000);
+      scheduleNext();
+    }, delay);
+  }
+  scheduleNext();
 }
 
 function formatPlaytimeReport(chatId) {
