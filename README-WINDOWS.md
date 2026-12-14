@@ -106,8 +106,9 @@ Then, in the extracted folder:
 
 1. **Double-click** `run_bot1.bat` for bot 1.
 2. **Double-click** `run_bot2.bat` for bot 2, if you set up two.
+3. **Double-click** `run_main.bat` for the main account only. Don't start the twin launchers if you only want main.
 
-Each launcher uses the bundled `.\node.exe` when it's present.
+Each launcher uses the bundled `.\node.exe` when it's present. The main bot starts idle — send `/startmain` to the hub bot in Telegram to connect it to the server.
 
 ## Step 8. What success looks like
 

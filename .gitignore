@@ -26,6 +26,7 @@ setup-warp.sh
 !install.bat
 !run_bot1.bat
 !run_bot2.bat
+!run_main.bat
 !.env.client
 !.env.example
 

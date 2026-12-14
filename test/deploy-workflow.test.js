@@ -49,7 +49,7 @@ check('workflow never stops twins-main', () => {
 });
 
 check('windows launcher files and docs exist', () => {
-  ['install.bat', 'run_bot1.bat', 'run_bot2.bat', 'README-WINDOWS.md'].forEach((f) => {
+  ['install.bat', 'run_bot1.bat', 'run_bot2.bat', 'run_main.bat', 'README-WINDOWS.md'].forEach((f) => {
     assert.ok(fs.existsSync(path.join(root, f)), `${f} exists`);
   });
 });
@@ -76,6 +76,12 @@ check('run_bot2.bat runs bot-2.js', () => {
   assert.ok(readText('run_bot2.bat').includes('bot-2.js'), 'bot-2.js present');
 });
 
+check('run_main.bat prefers bundled node.exe and runs bot-main.js', () => {
+  const bat = readText('run_main.bat');
+  assert.ok(bat.includes('node.exe'), 'node.exe present');
+  assert.ok(bat.includes('bot-main.js'), 'bot-main.js present');
+});
+
 check('README-WINDOWS.md covers templates, token and Node.js', () => {
   const doc = readText('README-WINDOWS.md');
   assert.ok(doc.includes('.env.client'), '.env.client documented');
@@ -85,7 +91,7 @@ check('README-WINDOWS.md covers templates, token and Node.js', () => {
 
 check('.gitignore unignores launchers and env templates', () => {
   const gi = readText('.gitignore');
-  ['!install.bat', '!run_bot1.bat', '!run_bot2.bat', '!.env.client', '!.env.example'].forEach(
+  ['!install.bat', '!run_bot1.bat', '!run_bot2.bat', '!run_main.bat', '!.env.client', '!.env.example'].forEach(
     (line) => assert.ok(gi.includes(line), `${line} present`)
   );
 });
@@ -126,7 +132,7 @@ check('release assets include project LICENSE', () => {
 check('release assets include local modules and main README', () => {
   const staged = wf.match(/\$files\s*=\s*@\([\s\S]*?\)/);
   assert.ok(staged, '$files staging array present');
-  for (const f of ['player-online.js', 'premium-auth.js', 'README.md', 'README-RU.md']) {
+  for (const f of ['bot-main.js', 'player-online.js', 'premium-auth.js', 'README.md', 'README-RU.md', 'run_main.bat']) {
     assert.ok(staged[0].includes(`'${f}'`), `staged $files includes ${f}`);
   }
 });

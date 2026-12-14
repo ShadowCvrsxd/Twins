@@ -47,7 +47,7 @@ New to Node.js? Start with the [full beginner guide](README-WINDOWS.md). It expl
 2. Unzip it into a separate folder and run from there, not from inside the archive.
 3. Copy `.env.client` to `.env` (or to `.env.twin1` and `.env.twin2` for two bots) and fill in the fields. **Name it exactly `.env`, not `.env.txt`.** Get your own `BOT_TOKEN` by sending `/resettoken` to the hub bot in Telegram.
 4. Portable build: skip `install.bat`, since `node.exe` and `node_modules` are bundled. Node build: run `install.bat` once.
-5. Double-click `run_bot1.bat` and/or `run_bot2.bat`. They use the bundled `.\node.exe` when present.
+5. Double-click `run_bot1.bat` and/or `run_bot2.bat` for twins, or `run_main.bat` for the main account only. They use the bundled `.\node.exe` when present; the main bot starts idle until you send `/startmain`.
 6. Send `/status` in Telegram to confirm the bot is online. If the connection is refused, ask the hub admin to open `HUB_PORT` in the firewall.
 
 For a licensed Microsoft account, add `PREMIUM=yes`, `TG_BOT_TOKEN` and `ADMIN_TG_ID` to `.env`. See [README-WINDOWS.md](README-WINDOWS.md) for click-by-click instructions, field explanations and fixes.
