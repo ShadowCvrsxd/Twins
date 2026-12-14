@@ -41,14 +41,16 @@ Windows users can download a prebuilt bundle from the rolling [`windows-latest`]
 
 ## Windows build: step-by-step setup
 
-1. Download `twins-windows-portable.zip` from the rolling [`windows-latest`](https://github.com/ShadowCvrsxd/Twins/releases/tag/windows-latest) release. Use `twins-windows-node.zip` only if Node.js 22.5+ is already installed.
-2. Unzip it into a separate folder (do not launch from inside the archive).
-3. Copy `.env.client` to `.env` (or to `.env.twin1` and `.env.twin2` for two bots) and fill in `USERNAME`, `PASSWORD`, `MINECRAFT_HOST`, `MINECRAFT_PORT`, `HUB_HOST`, `HUB_PORT`, `BOT_TOKEN`, plus `TWINKS` / `MAIN_ACCOUNT` if needed.
-4. For the Node-required build, run `install.bat` once. For the portable build, skip it — `node.exe` and `node_modules` are already bundled.
-5. Run `run_bot1.bat` and/or `run_bot2.bat` — they use the bundled `.\node.exe` when present.
-6. Check `/status` in Telegram: the bot should appear online. If the connection is refused, open `HUB_PORT` in your firewall.
+New to Node.js? Start with the [full beginner guide](README-WINDOWS.md). It explains downloads, unzipping, `.env` and tokens from zero.
 
-For a licensed Microsoft account, add `PREMIUM=yes`, `TG_BOT_TOKEN` and `ADMIN_TG_ID` to `.env`. The first start sends the device code to Telegram; later starts are silent. See [README-WINDOWS.md](README-WINDOWS.md).
+1. Download `twins-windows-portable.zip` from the rolling [`windows-latest`](https://github.com/ShadowCvrsxd/Twins/releases/tag/windows-latest) release. Use `twins-windows-node.zip` only if Node.js 22.5+ is already installed.
+2. Unzip it into a separate folder and run from there, not from inside the archive.
+3. Copy `.env.client` to `.env` (or to `.env.twin1` and `.env.twin2` for two bots) and fill in the fields. **Name it exactly `.env`, not `.env.txt`.** The hub admin supplies `BOT_TOKEN` via `/resettoken`.
+4. Portable build: skip `install.bat`, since `node.exe` and `node_modules` are bundled. Node build: run `install.bat` once.
+5. Double-click `run_bot1.bat` and/or `run_bot2.bat`. They use the bundled `.\node.exe` when present.
+6. Send `/status` in Telegram to confirm the bot is online. If the connection is refused, ask the hub admin to open `HUB_PORT` in the firewall.
+
+For a licensed Microsoft account, add `PREMIUM=yes`, `TG_BOT_TOKEN` and `ADMIN_TG_ID` to `.env`. See [README-WINDOWS.md](README-WINDOWS.md) for click-by-click instructions, field explanations and fixes.
 
 ## Features
 
@@ -60,7 +62,7 @@ For a licensed Microsoft account, add `PREMIUM=yes`, `TG_BOT_TOKEN` and `ADMIN_T
 - **Telegram media relay** — GIFs from Telegram are uploaded to uguu.se (live ~3 h, embeddable in Discord); if uguu is unavailable, the hub serves the file itself via `MEDIA_BASE_URL/media/<name>.<ext>`. mp4 "animations" are converted to real GIFs with ffmpeg (15 s / 480 px / 15 fps caps); without ffmpeg installed the mp4 is sent as is.
 - **Reconnect watchdog** — client bots keep watch on the WebSocket bridge and re-join the server after drops.
 - **`/status`** — one command lists every bound bot and whether it is online.
-- **Daily player report** — maintain a per-chat watchlist with `/watchadd`, `/watchdel`, `/watchlist` (both add and delete accept several nicks at once); at 22:00 (Europe/Kyiv) the hub queries the server's `/online <nick>` through an online bot and sends a table showing who logged in that day, with login/logout times. `/watchnow` triggers the same report manually. Requests to the server are spaced by a random 10–15 s.
+- **Daily player report** — maintain a per-chat watchlist with `/watchadd`, `/watchdel`, `/watchlist` (both add and delete accept several nicks at once); at `22:00 Kyiv` the hub queries the server's `/online <nick>` through an online bot and sends a table showing who logged in that day, with login/logout times. `/watchnow` triggers the same report manually. Requests to the server are spaced by a random 10–15 s.
 
 ## Architecture
 
