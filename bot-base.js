@@ -519,16 +519,20 @@ function startBot(envPath, configOverrides, startOptions = {}) {
               sendToHub({ type: 'response', text: '❌ Мейн не в игре.', chatId: command.chatId });
             } else {
               const players = Object.keys(bot.players || {});
-              let msg = `👥 Игроки онлайн (${players.length}): ${players.join(', ')}`;
-              if (lastTabHeader) {
-                const cleanHeader = lastTabHeader.replace(/[\ufffd\uFFFD]/g, '');
-                msg = `📌 Header: ${cleanHeader}\n\n` + msg;
+              if (command.reqId) {
+                sendToHub({ type: 'players_report', reqId: command.reqId, data: { players } });
+              } else {
+                let msg = `👥 Игроки онлайн (${players.length}): ${players.join(', ')}`;
+                if (lastTabHeader) {
+                  const cleanHeader = lastTabHeader.replace(/[\ufffd\uFFFD]/g, '');
+                  msg = `📌 Header: ${cleanHeader}\n\n` + msg;
+                }
+                if (lastTabFooter) {
+                  const cleanFooter = lastTabFooter.replace(/[\ufffd\uFFFD]/g, '');
+                  msg = msg + `\n\n📌 Footer: ${cleanFooter}`;
+                }
+                sendToHub({ type: 'response', text: msg, chatId: command.chatId });
               }
-              if (lastTabFooter) {
-                const cleanFooter = lastTabFooter.replace(/[\ufffd\uFFFD]/g, '');
-                msg = msg + `\n\n📌 Footer: ${cleanFooter}`;
-              }
-              sendToHub({ type: 'response', text: msg, chatId: command.chatId });
             }
         } else if (command.action === 'online') {
             const reqId = command.reqId;
