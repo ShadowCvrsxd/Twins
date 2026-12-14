@@ -901,7 +901,8 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     const spawnTimeout = setTimeout(() => {
         if (bot && bot === self) { // ponytail: свой подвисший инстанс убиваем только если он всё ещё текущий
             console.log('[Watchdog] Бот завис при входе. Принудительный перезапуск.');
-            bot.quit();
+            // bot.quit() not available yet during Microsoft auth; bot.end() is set early in loader.js
+            bot.end('watchdog timeout');
             bot = null;
         }
     }, 60000); // 1 минута на вход
