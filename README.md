@@ -154,7 +154,7 @@ Client-only variables from the templates: `USERNAME`, `PASSWORD` (Minecraft cred
 | `/resettoken` | Re-issue the bot token. |
 | `/alias <бот> <алиас>` / `/unalias <алиас>` | Set / remove an alias. |
 | `/starttwin <алиас>` (alias `/on`) / `/stoptwin <алиас>` (alias `/off`) | Start / stop a twin. |
-| `/startmain` (alias `/mainon`) / `/stopmain` (alias `/mainoff`) | Start / stop the main bot. |
+| `/startmain` (alias `/mainon`) / `/stopmain` (alias `/mainoff`) | Start / stop your own main bot; admins may pass a nick to target any main (`/startmain <ник>`). |
 | `/status` (alias `/list`) | List bound bots and their status. |
 | `/chat <алиас> <текст>` | Send a chat message in game. |
 | `/players <бот>` (alias `/tab`) | List players online. |

@@ -4,7 +4,7 @@ const WebSocket = require('ws');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
 const { get, set } = require('./db.js');
-const { resolveCommandTarget, removeAliasesForBot, handleMediaUpload, handleMediaGet, isOversizedBody, isBotOwnedByChat, evictBotSocket } = require('./hub-util.js');
+const { resolveCommandTarget, removeAliasesForBot, handleMediaUpload, handleMediaGet, isOversizedBody, isBotOwnedByChat, evictBotSocket, resolveMainTarget, escapeMarkdown } = require('./hub-util.js');
 const { relayChatToTelegram, getBotDisplayName, cleanMinecraftText, getMainAccount, getTwinks, forwardResponse, applyBotStatus, mergeTgUser } = require('./utils.js');
 const { kyivDateParts, formatDailyReport, nextReportDelay, parseWatchNicks } = require('./player-online.js');
 
@@ -1179,32 +1179,35 @@ async function poll() {
             await sendMessage(chatId, `❌ Бот *${targetBot}* офлайн.`);
           }
         }
-        else if (cmd === '/startmain' || cmd === '/mainon') {
-          if (!isAdmin(chatId)) { await sendMessage(chatId, '❌ Нет прав.'); continue; }
-          const mainsApproved = readJSON(MAINS_APPROVED_FILE);
-          const targetBot = (mainsApproved[chatId]?.[0]) || 'main';
-          if (clients.has(targetBot.toLowerCase())) {
-            sendCommand(targetBot, { action: 'start' });
-            await sendMessage(chatId, `🟢 Команда запуска отправлена мейн-боту *${targetBot}* через WebSocket.`);
-          } else {
-            const cmdStr = process.env.USER_SYSTEMD === 'true' ? 'systemctl --user start twins-main' : 'sudo systemctl start twins-main';
-            require('child_process').exec(cmdStr, (err) => {
-              sendMessage(chatId, err ? `❌ Ошибка запуска мейн-бота: ${err.message}` : '🟢 Мейн-бот запущен.');
-            });
+        else if (cmd === '/startmain' || cmd === '/mainon' || cmd === '/stopmain' || cmd === '/mainoff') {
+          const starting = cmd === '/startmain' || cmd === '/mainon';
+          const target = resolveMainTarget(readJSON(MAINS_APPROVED_FILE), parts[1], chatId, isAdmin(chatId));
+          if (target.error === 'no_main') {
+            await sendMessage(chatId, '❌ У тебя нет привязанного мейна. Используй `/addmain <ник>`.');
+            continue;
           }
-        }
-        else if (cmd === '/stopmain' || cmd === '/mainoff') {
-          if (!isAdmin(chatId)) { await sendMessage(chatId, '❌ Нет прав.'); continue; }
-          const mainsApproved = readJSON(MAINS_APPROVED_FILE);
-          const targetBot = (mainsApproved[chatId]?.[0]) || 'main';
+          if (target.error === 'forbidden') {
+            await sendMessage(chatId, '❌ Нет прав на управление этим мейном.');
+            continue;
+          }
+          if (target.error === 'not_found') {
+            await sendMessage(chatId, '❌ Такой мейн не привязан.');
+            continue;
+          }
+          const targetBot = target.botName;
           if (clients.has(targetBot.toLowerCase())) {
-            sendCommand(targetBot, { action: 'stoptwin' });
-            await sendMessage(chatId, `🔴 Команда остановки отправлена мейн-боту *${targetBot}* через WebSocket.`);
-          } else {
-            const cmdStr = process.env.USER_SYSTEMD === 'true' ? 'systemctl --user stop twins-main' : 'sudo systemctl stop twins-main';
+            sendCommand(targetBot, { action: starting ? 'start' : 'stoptwin' });
+            await sendMessage(chatId, `${starting ? '🟢' : '🔴'} Команда ${starting ? 'запуска' : 'остановки'} отправлена мейн-боту *${escapeMarkdown(targetBot)}* через WebSocket.`);
+          } else if (isAdmin(chatId)) {
+            const cmdStr = (process.env.USER_SYSTEMD === 'true' ? 'systemctl --user ' : 'sudo systemctl ')
+              + (starting ? 'start' : 'stop') + ' twins-main';
             require('child_process').exec(cmdStr, (err) => {
-              sendMessage(chatId, err ? `❌ Ошибка остановки мейн-бота: ${err.message}` : '🔴 Мейн-бот остановлен.');
+              sendMessage(chatId, err
+                ? `❌ Ошибка ${starting ? 'запуска' : 'остановки'} мейн-бота: ${err.message}`
+                : `${starting ? '🟢' : '🔴'} Мейн-бот ${starting ? 'запущен' : 'остановлен'}.`);
             });
+          } else {
+            await sendMessage(chatId, `❌ Мейн-бот *${escapeMarkdown(targetBot)}* не подключён к хабу. Запусти его локально через run_main.bat.`);
           }
         }
         else if (cmd === '/status' || cmd === '/list') {

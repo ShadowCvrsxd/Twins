@@ -175,4 +175,25 @@ function escapeMarkdown(s) {
   return String(s).replace(/([_*`\[\]])/g, '\\$1');
 }
 
-module.exports = { resolveCommandTarget, shouldScheduleReconnect, removeAliasesForBot, handleMediaUpload, handleMediaGet, MAX_BODY_BYTES, isOversizedBody, isBotOwnedByChat, isChatSenderAllowed, evictBotSocket, escapeMarkdown };
+function resolveMainTarget(mainsApproved, requested, chatId, isAdmin) {
+  const store = mainsApproved && Object.prototype.toString.call(mainsApproved) === '[object Object]' ? mainsApproved : {};
+  const caller = String(chatId);
+  const own = Object.hasOwn(store, caller) && Array.isArray(store[caller]) ? store[caller] : [];
+  if (!requested) {
+    return own.length ? { botName: own[0], ownerChatId: caller } : { error: 'no_main' };
+  }
+  const needle = String(requested).trim().toLowerCase();
+  const admin = Boolean(isAdmin);
+  for (const ownerChatId of Object.keys(store)) {
+    if (!Object.hasOwn(store, ownerChatId)) continue;
+    const bots = store[ownerChatId];
+    const found = (Array.isArray(bots) ? bots : []).find(b => String(b).toLowerCase() === needle);
+    if (found) {
+      if (!admin && ownerChatId !== caller) return { error: 'forbidden' };
+      return { botName: found, ownerChatId };
+    }
+  }
+  return { error: 'not_found' };
+}
+
+module.exports = { resolveCommandTarget, shouldScheduleReconnect, removeAliasesForBot, handleMediaUpload, handleMediaGet, MAX_BODY_BYTES, isOversizedBody, isBotOwnedByChat, isChatSenderAllowed, evictBotSocket, escapeMarkdown, resolveMainTarget };
