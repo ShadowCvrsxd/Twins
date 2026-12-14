@@ -45,7 +45,7 @@ New to Node.js? Start with the [full beginner guide](README-WINDOWS.md). It expl
 
 1. Download `twins-windows-portable.zip` from the rolling [`windows-latest`](https://github.com/ShadowCvrsxd/Twins/releases/tag/windows-latest) release. Use `twins-windows-node.zip` only if Node.js 22.5+ is already installed.
 2. Unzip it into a separate folder and run from there, not from inside the archive.
-3. Copy `.env.client` to `.env` (or to `.env.twin1` and `.env.twin2` for two bots) and fill in the fields. **Name it exactly `.env`, not `.env.txt`.** The hub admin supplies `BOT_TOKEN` via `/resettoken`.
+3. Copy `.env.client` to `.env` (or to `.env.twin1` and `.env.twin2` for two bots) and fill in the fields. **Name it exactly `.env`, not `.env.txt`.** Get your own `BOT_TOKEN` by sending `/resettoken` to the hub bot in Telegram.
 4. Portable build: skip `install.bat`, since `node.exe` and `node_modules` are bundled. Node build: run `install.bat` once.
 5. Double-click `run_bot1.bat` and/or `run_bot2.bat`. They use the bundled `.\node.exe` when present.
 6. Send `/status` in Telegram to confirm the bot is online. If the connection is refused, ask the hub admin to open `HUB_PORT` in the firewall.
@@ -126,7 +126,7 @@ Never commit real `.env*` files; the committed templates (`.env.example`, `.env.
 | `DB_JSON_PATH` | `db.js` | Path to the JSON fallback store (default `twins_store.json`). |
 | `USER_SYSTEMD` | hub | Set to `true` so `/startmain`/`/stopmain` use `systemctl --user` instead of `sudo systemctl`. |
 
-Client-only variables from the templates: `USERNAME`, `PASSWORD` (Minecraft credentials), `MINECRAFT_HOST`, `MINECRAFT_PORT` (server to join), `HUB_HOST` (hub IP/domain), `BOT_TOKEN` (per-bot bearer token issued by the hub), plus `HUB_PORT`, `MAIN_ACCOUNT`, `TWINKS` above. The hub-side template also carries `ADMIN_TG_ID` (admin Telegram ID), which is read by BOTH the hub and the chat bot (chat bot needs it for the admin-only main fallback) and must be present in the shared `.env` on the hub host.
+Client-only variables from the templates: `USERNAME`, `PASSWORD` (Minecraft credentials), `MINECRAFT_HOST`, `MINECRAFT_PORT` (server to join), `HUB_HOST` (hub IP/domain), `BOT_TOKEN` (per-user bearer token you create with `/resettoken`), plus `HUB_PORT`, `MAIN_ACCOUNT`, `TWINKS` above. The hub-side template also carries `ADMIN_TG_ID` (admin Telegram ID), which is read by BOTH the hub and the chat bot (chat bot needs it for the admin-only main fallback) and must be present in the shared `.env` on the hub host.
 
 **Warn-once behavior:** if `TWINKS` or `MAIN_ACCOUNT` is unset, the affected feature disables itself with a one-time console warning (warn-once getters in `utils.js`). Nick defaults are intentionally gone — configuration comes from the environment only.
 

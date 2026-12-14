@@ -8,11 +8,11 @@
 
 Twins lets you control Minecraft accounts from Telegram. A central **hub** on a server relays your commands to small programs called **bots** that run on your Windows PC. This guide gets one of those bots running on your computer. You don't need to know programming.
 
-You need three things from other people:
+You need three things:
 
 - **The bot files**, which you download below.
-- **A BOT_TOKEN** from the hub admin.
-- **Minecraft server details** from the server admin.
+- **A BOT_TOKEN**, which you create yourself in Telegram (Step 5).
+- **Minecraft server details**, which you ask the server admin for.
 
 ## The #1 mistake: `.env.txt` instead of `.env`
 
@@ -75,7 +75,7 @@ Open `.env` in Notepad. Each line is `NAME=value`. Replace the example values wi
 - `MINECRAFT_PORT`: that server's port. Ask the **server admin**. The example uses `25809`.
 - `HUB_HOST`: the hub's address. Ask the **hub admin**. The example uses `65.108.132.166`.
 - `HUB_PORT`: the hub's port. Ask the **hub admin**. The example uses `40316`.
-- `BOT_TOKEN`: a secret key that lets the bot talk to the hub. **The hub admin creates it with the `/resettoken` command in Telegram and sends it to you.** You can't invent it, and the bot will not work without it.
+- `BOT_TOKEN`: a secret key that lets the bot talk to the hub. **You create it yourself:** send `/resettoken` to the hub bot in Telegram and it replies with your personal token. Copy that token here. The bot will not work without it. If you send `/resettoken` again, the old token stops working, so update it in every bot you connected.
 - `MAIN_ACCOUNT`: the nickname of your main account (optional).
 - `TWINKS`: twin nicknames separated by commas (optional).
 
@@ -127,7 +127,7 @@ Send `/status` to the hub bot in Telegram. The bot you just started should be li
 | "node is not recognized" or nothing runs | Node.js missing. Use the portable build, or install Node.js 22.5+ and run `install.bat` once. |
 | Bot starts but stays offline | Wrong host or port. Confirm `HUB_HOST`, `HUB_PORT`, `MINECRAFT_HOST` and `MINECRAFT_PORT` with the admins. |
 | "Connection refused" | The hub port is blocked. Ask the hub admin to open `HUB_PORT` (`40316` in the example) in the firewall. |
-| Bot can't log in to the hub | Bad or missing `BOT_TOKEN`. Ask the hub admin for a fresh one via `/resettoken`. |
+| Bot can't log in to the hub | Bad or missing `BOT_TOKEN`. Send `/resettoken` to the hub bot yourself to get a fresh one, then paste it into every bot's `.env`. |
 
 ## Premium accounts (optional)
 

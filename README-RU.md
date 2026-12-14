@@ -196,7 +196,7 @@ sudo systemctl enable --now twins-backup.timer
 
 1. Скачай `twins-windows-portable.zip` из релиза [`windows-latest`](https://github.com/ShadowCvrsxd/Twins/releases/tag/windows-latest). Меньшая сборка `twins-windows-node.zip` требует установленный Node.js 22.5+.
 2. Распакуй в отдельную папку и запускай оттуда, не изнутри архива.
-3. Скопируй `.env.client` в `.env` (для двух ботов: `.env.twin1` и `.env.twin2`) и заполни поля. **Имя должно быть точно `.env`, не `.env.txt`.** `BOT_TOKEN` выдаёт администратор хаба командой `/resettoken`.
+3. Скопируй `.env.client` в `.env` (для двух ботов: `.env.twin1` и `.env.twin2`) и заполни поля. **Имя должно быть точно `.env`, не `.env.txt`.** `BOT_TOKEN` создай сам: отправь хаб-боту команду `/resettoken` в Telegram и скопируй полученный токен.
 4. Portable-сборка: не запускай `install.bat`, зависимости и `node.exe` уже внутри. Сборка с Node.js: запусти `install.bat` один раз.
 5. Двойной клик по `run_bot1.bat` и/или `run_bot2.bat`. Батник сам использует `.\node.exe`, если он есть.
 6. `/status` в Telegram покажет, что бот онлайн. Если соединение отклонено, попроси администратора открыть `HUB_PORT` в файрволе.
