@@ -1574,7 +1574,7 @@ async function poll() {
 
           await sendMessage(chatId, `🔍 Запрос списка игроков отправлен для *${targetBot}*... Ожидайте ответ.`);
         }
-          else if (cmd === '/watchadd' || cmd === '/watchdel' || cmd === '/watchlist' || cmd === '/watchnow' || cmd === '/watchstats') {
+        else if (cmd === '/watchadd' || cmd === '/watchdel' || cmd === '/watchlist' || cmd === '/watchnow' || cmd === '/watchstats') {
             const watch = get(WATCH_KEY, {});
             const list = Array.isArray(watch[chatId]) ? watch[chatId] : [];
             if (cmd === '/watchlist') {
