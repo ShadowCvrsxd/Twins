@@ -906,15 +906,16 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     }
     let self = null; // ponytail: идентичность своего инстанса — для догорающих 'end' и watchdog'а
     
-    // ponytail: Watchdog таймер
-    const spawnTimeout = setTimeout(() => {
-        if (bot && bot === self) { // ponytail: свой подвисший инстанс убиваем только если он всё ещё текущий
+    // ponytail: Watchdog таймер — увеличиваем до 3 минут при Microsoft auth (device code flow требует времени)
+    const isMicrosoftAuth = config.auth === microsoftAuthWrapper;
+    const watchdogTimeout = isMicrosoftAuth ? 180000 : 60000; // 3 мин для Microsoft, 1 мин обычно
+    let spawnTimeout = setTimeout(() => {
+        if (bot && bot === self) {
             console.log('[Watchdog] Бот завис при входе. Принудительный перезапуск.');
-            // bot.quit() not available yet during Microsoft auth; bot.end() is set early in loader.js
             bot.end('watchdog timeout');
             bot = null;
         }
-    }, 60000); // 1 минута на вход
+    }, watchdogTimeout);
 
     // ponytail: один end на инстанс — mineflayer ре-эмитит ошибку клиента на bot.on('error').
     let protocolDesyncEnded = false;
