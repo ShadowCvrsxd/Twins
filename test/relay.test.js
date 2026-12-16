@@ -535,4 +535,16 @@ relayChatToTelegram({ isMain: true, text: '| main › мяу' }, relayDeps);
 assert.strictEqual(calls.length, 2);
 console.log('✓ main-stream twin filter and DM pings passed');
 
+// incoming DM pings even when the message does not contain the real main nick (issue: ✉ | ... › main › ...)
+const realNickUtils = { ...relayDeps, getMainAccount: () => 'AlexZTI_' };
+resetStore();
+store.main_chat_streaming = { chat1: true };
+store.main_chat_stream_all = {};
+store.mains_approved = { chat1: ['AlexZTI_'] };
+store.tg_users = { chat1: { id: 42, username: 'owner', firstName: 'O' } };
+relayChatToTelegram({ isMain: true, text: '✉ | serphut › main › привет' }, realNickUtils);
+assert.strictEqual(hubCalls.length, 1, 'входящее ЛС пингует без ника мейна в тексте');
+assert.ok(hubCalls[0][1].includes('@owner'));
+console.log('✓ incoming DM ping without main nick passed');
+
 console.log('--- All tests passed ---');

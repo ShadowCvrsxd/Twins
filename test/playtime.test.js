@@ -1,0 +1,59 @@
+const assert = require('node:assert');
+const { MAX_POLL_GAP_MS, kyivMidnightMs, applyPoll, totalFor } = require('../playtime.js');
+
+let failed = 0;
+function check(name, fn) {
+  try { fn(); console.log('PASS ' + name); }
+  catch (e) { failed++; console.log(`FAIL ${name}: ${e.message}`); }
+}
+
+const day1 = Date.parse('2026-12-15T20:00:00+02:00');
+const day2 = Date.parse('2026-12-16T09:00:00+02:00');
+const midnight = kyivMidnightMs(day2);
+
+check('kyivMidnightMs: полночь 00:00 Kyiv', () => {
+  assert.strictEqual(new Date(midnight).toISOString(), '2026-12-15T22:00:00.000Z');
+});
+
+check('новый день обнуляет накопленное', () => {
+  const store = { alex: { date: '2026-12-15', accumulatedMs: 3600000, lastSeenOnline: false, lastPollMs: day1 } };
+  const { store: next } = applyPoll(store, ['Alex'], new Set(), day2);
+  assert.strictEqual(next.alex.date, '2026-12-16');
+  assert.strictEqual(next.alex.accumulatedMs, 0);
+});
+
+check('сессия через полночь: в новый день идёт только часть после 00:00', () => {
+  const before = Date.parse('2026-12-15T23:58:00+02:00');
+  const after = Date.parse('2026-12-16T00:02:00+02:00');
+  const store = { alex: { date: '2026-12-15', accumulatedMs: 0, lastSeenOnline: true, lastPollMs: before } };
+  const { store: next } = applyPoll(store, ['Alex'], new Set(['alex']), after);
+  assert.strictEqual(next.alex.accumulatedMs, 2 * 60000);
+});
+
+check('кап на простое при рестарте хаба', () => {
+  const old = Date.parse('2026-12-15T20:00:00+02:00');
+  const now = Date.parse('2026-12-16T10:00:00+02:00');
+  const store = { alex: { date: '2026-12-15', accumulatedMs: 0, lastSeenOnline: true, lastPollMs: old } };
+  const { store: next } = applyPoll(store, ['Alex'], new Set(['alex']), now);
+  assert.strictEqual(next.alex.accumulatedMs, MAX_POLL_GAP_MS);
+});
+
+check('регистр: ключ всегда lowercase', () => {
+  const { store } = applyPoll({}, ['ALEX', 'bob'], new Set(['alex']), day1);
+  assert.ok(store.alex, 'ключ alex');
+  assert.ok(store.bob, 'ключ bob');
+  assert.strictEqual(store.ALEX, undefined);
+});
+
+check('totalFor добавляет живую сессию с капом', () => {
+  const base = { accumulatedMs: 60000, lastSeenOnline: true, lastPollMs: day1 };
+  assert.strictEqual(totalFor(base, day1 + 60000), 120000);
+  assert.strictEqual(totalFor(base, day1 + 60 * 60000), 60000 + MAX_POLL_GAP_MS);
+});
+
+check('totalFor offline не добавляет', () => {
+  assert.strictEqual(totalFor({ accumulatedMs: 60000, lastSeenOnline: false, lastPollMs: day1 }, day2), 60000);
+});
+
+console.log(failed === 0 ? '--- ALL PASS ---' : `--- ${failed} test(s) failed ---`);
+process.exit(failed === 0 ? 0 : 1);

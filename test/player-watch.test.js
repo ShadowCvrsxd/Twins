@@ -104,4 +104,20 @@ check('source guard: проводка команд и отчёта', () => {
   assert.ok(bot.includes('online_report'), 'нет ответа online_report в bot-base.js');
 });
 
+check('source guard:-playtime и исправления ревью', () => {
+  const hub = fs.readFileSync(path.join(__dirname, '../tg-hub.js'), 'utf8');
+  const bot = fs.readFileSync(path.join(__dirname, '../bot-base.js'), 'utf8');
+  const utils = fs.readFileSync(path.join(__dirname, '../utils.js'), 'utf8');
+  for (const needle of [
+    "require('./playtime.js')", 'applyPoll(', 'totalFor(', 'playtimePollBusy',
+    "crypto.randomBytes(8).toString('hex')", 'pending.botName === socket.botName',
+    "time < '22:00' || time > '22:05'", "escapeMarkdown(nick)",
+    "if (isAdmin(chatId) && !parts[1])", "command: 'dropall'"
+  ]) {
+    assert.ok(hub.includes(needle), `в tg-hub.js нет «${needle}»`);
+  }
+  assert.ok(bot.includes("type: 'players_report', reqId: command.reqId, data: null"), 'offline players_report');
+  assert.ok(utils.includes('!streamAll[chatId] && !isIncomingDm'), 'ЛС-пинг без упоминания ника');
+});
+
 console.log('--- ALL PASS ---');

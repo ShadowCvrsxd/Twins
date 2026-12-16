@@ -63,6 +63,7 @@ For a licensed Microsoft account, add `PREMIUM=yes`, `TG_BOT_TOKEN` and `ADMIN_T
 - **Reconnect watchdog** — client bots keep watch on the WebSocket bridge and re-join the server after drops.
 - **`/status`** — one command lists every bound bot and whether it is online.
 - **Daily player report** — maintain a per-chat watchlist with `/watchadd`, `/watchdel`, `/watchlist` (both add and delete accept several nicks at once); at `22:00 Kyiv` the hub queries the server's `/online <nick>` through an online bot and sends a table showing who logged in that day, with login/logout times. `/watchnow` triggers the same report manually. Requests to the server are spaced by a random 10–15 s.
+- **Playtime tracking** — the hub checks the tab list of your watch bots every 3–7 minutes and accumulates how long each watchlisted nick spent in game today; `/watchstats` shows the per-nick total in hours and minutes (resets at Kyiv midnight). This is separate from `/watchnow`: the daily report shows time since login from `/online`, while `/watchstats` shows accumulated playtime from tab-list polling.
 
 ## Architecture
 
@@ -159,6 +160,7 @@ Client-only variables from the templates: `USERNAME`, `PASSWORD` (Minecraft cred
 | `/chat <алиас> <текст>` | Send a chat message in game. |
 | `/players <бот>` (alias `/tab`) | List players online. |
 | `/watchadd <ник> [ник...]` / `/watchdel <ник> [ник...]` / `/watchlist` / `/watchnow` | Add or remove several nicks at once, list the watchlist, or trigger the report manually. |
+| `/watchstats` | Show today's accumulated playtime for every watchlisted nick. |
 | `/pos <алиас>` | Coordinates of a twin. |
 | `/meowon <алиас>` / `/meowoff <алиас>` / `/meowcd <алиас> <время>` | Meowing on/off and its cooldown. |
 | `/autorepon <алиас>` / `/autorepoff <алиас>` | Auto-respect on/off. |
@@ -169,7 +171,7 @@ Client-only variables from the templates: `USERNAME`, `PASSWORD` (Minecraft cred
 | `/mainstreamallon` / `/mainstreamalloff` | Duplicate the ENTIRE main chat on/off. |
 | `/voice <1\|2> <on\|off\|reconnect\|channel\|status>` | Discord voice control. |
 | `/dropall <ник\|алиас>` | Throw away the twin's entire inventory (tosses every stack); replies with the list of dropped items. |
-| `/gentoken` | Generate a token (handler; not in the menu). |
+| `/gentoken <ник>` | Generate a bot token (admin only; handler, not in the menu). |
 | `/lock` (alias `/adminlock`) / `/unlock` (alias `/adminunlock`) | Lock / unlock registration (admin). |
 | `/users` (alias `/adminusers`) | List users (admin). |
 | `/testserver` (alias `/movetest`) / `/mainserver` (alias `/prodserver`) | Switch to the test / main server (admin). |

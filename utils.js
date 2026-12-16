@@ -230,7 +230,8 @@ function relayChatToTelegram({ ownerId, botName, text, isMain }, deps) {
       }
       for (const [chatId, bots] of Object.entries(allApproved)) {
         if (!streaming[chatId]) continue;
-        if (!streamAll[chatId]) {
+        // ponytail: входящее ЛС адресовано мейну — пинг идёт даже без упоминания ника
+        if (!streamAll[chatId] && !isIncomingDm) {
           const isMention = cleanedLower.includes(mainNick);
           if (!isMention) continue;
         }

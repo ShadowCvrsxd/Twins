@@ -146,7 +146,7 @@ Without `PREMIUM=yes`, the bot joins offline and uses the in-game `/login` flow.
 
 ## The daily player report
 
-Add names to the watchlist with `/watchadd`. At `22:00 Kyiv`, the hub checks who logged in and sends a table with login and logout times. Type `/watchnow` to get the same report immediately.
+Add names to the watchlist with `/watchadd`. At `22:00 Kyiv`, the hub checks who logged in and sends a table with login and logout times. Type `/watchnow` to get the same report immediately. Type `/watchstats` to see how long each name played today — the hub checks the in-game tab list every 3–7 minutes and the total resets at midnight Kyiv time.
 
 ## Keep it secret
 

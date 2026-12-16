@@ -7,6 +7,7 @@ const { get, set } = require('./db.js');
 const { resolveCommandTarget, removeAliasesForBot, handleMediaUpload, handleMediaGet, isOversizedBody, isBotOwnedByChat, evictBotSocket, resolveMainTarget, escapeMarkdown } = require('./hub-util.js');
 const { relayChatToTelegram, getBotDisplayName, cleanMinecraftText, getMainAccount, getTwinks, forwardResponse, applyBotStatus, mergeTgUser } = require('./utils.js');
 const { kyivDateParts, formatDailyReport, nextReportDelay, parseWatchNicks } = require('./player-online.js');
+const { applyPoll, totalFor } = require('./playtime.js');
 
 const clients = new Map();
 const pendingReports = new Map();
@@ -261,19 +262,19 @@ wss.on('connection', (socket, req) => {
             }
 
             if (message.type === 'online_report') {
-                const resolve = pendingReports.get(message.reqId);
-                if (resolve) {
+                const pending = pendingReports.get(message.reqId);
+                if (pending && pending.botName === socket.botName) {
                     pendingReports.delete(message.reqId);
-                    resolve(message.data || null);
+                    pending.resolve(message.data || null);
                 }
                 return;
             }
 
             if (message.type === 'players_report') {
-                const resolve = pendingPlayersReports.get(message.reqId);
-                if (resolve) {
+                const pending = pendingPlayersReports.get(message.reqId);
+                if (pending && pending.botName === socket.botName) {
                     pendingPlayersReports.delete(message.reqId);
-                    resolve(message.data || null);
+                    pending.resolve(message.data || null);
                 }
                 return;
             }
@@ -323,6 +324,7 @@ const WATCH_PLAYTIME_KEY = 'watch_playtime';
 let reportReqCounter = 0;
 let lastWatchReportDate = null;
 const watchBusy = new Set();
+let playtimePollBusy = false;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function reconstructFromEntities(text, entities) {
@@ -360,7 +362,7 @@ function pickWatchBot(chatId) {
 function requestOnlineReport(botName, player, reqId, timeoutMs = 8000) {
   return new Promise(resolve => {
     const timer = setTimeout(() => { pendingReports.delete(reqId); resolve(null); }, timeoutMs);
-    pendingReports.set(reqId, data => { clearTimeout(timer); resolve(data); });
+    pendingReports.set(reqId, { botName, resolve: data => { clearTimeout(timer); resolve(data); } });
     if (!sendCommand(botName, { action: 'online', player, reqId })) {
       clearTimeout(timer);
       pendingReports.delete(reqId);
@@ -385,7 +387,7 @@ async function runDailyWatchReport(targetChats = null) {
           results.push({ player: nick, error: 'no_bot' });
           continue;
         }
-        const reqId = `wr_${Date.now()}_${++reportReqCounter}`;
+        const reqId = `wr_${crypto.randomBytes(8).toString('hex')}`;
         const data = await requestOnlineReport(botName, nick, reqId);
         results.push({ player: nick, data: data && !data.error ? data : null, error: data ? null : 'no_data' });
         await sleep(nextReportDelay());
@@ -403,7 +405,7 @@ function startWatchScheduler() {
   setInterval(() => {
     const { date, time } = kyivDateParts(Date.now());
     if (lastWatchReportDate === date) return;
-    if (time !== '22:00') return;
+    if (time < '22:00' || time > '22:05') return;
     lastWatchReportDate = date;
     runDailyWatchReport().catch(e => console.error('[Watch] Ошибка отчёта:', e.message));
   }, 60000);
@@ -440,55 +442,38 @@ function getWatchBots() {
 }
 
 async function pollWatchPlayers() {
-  const watchNicks = getAllWatchPlayers();
-  if (!watchNicks.length) return;
-  const bots = getWatchBots();
-  if (!bots.length) return;
-  const now = Date.now();
-  const today = kyivDateParts(now).date;
-  const playtime = get(WATCH_PLAYTIME_KEY, {});
-  let changed = false;
-  const onlineSet = new Set();
-  for (const botName of bots) {
-    const reqId = `tab_${Date.now()}_${++reportReqCounter}`;
-    const data = await requestPlayersReport(botName, reqId, 10000);
-    if (!data || !data.players) continue;
-    for (const nick of data.players) {
-      const key = nick.toLowerCase();
-      if (watchNicks.some(n => n.toLowerCase() === key)) {
-        onlineSet.add(key);
+  if (playtimePollBusy) return;
+  playtimePollBusy = true;
+  try {
+    const watchNicks = getAllWatchPlayers();
+    if (!watchNicks.length) return;
+    const bots = getWatchBots();
+    if (!bots.length) return;
+    const now = Date.now();
+    const onlineSet = new Set();
+    for (const botName of bots) {
+      const reqId = `tab_${crypto.randomBytes(8).toString('hex')}`;
+      const data = await requestPlayersReport(botName, reqId, 10000);
+      if (!data || !data.players) continue;
+      for (const nick of data.players) {
+        const key = nick.toLowerCase();
+        if (watchNicks.some(n => n.toLowerCase() === key)) {
+          onlineSet.add(key);
+        }
       }
     }
+    const playtime = get(WATCH_PLAYTIME_KEY, {});
+    const { store, changed } = applyPoll(playtime, watchNicks, onlineSet, now);
+    if (changed) set(WATCH_PLAYTIME_KEY, store);
+  } finally {
+    playtimePollBusy = false;
   }
-  for (const nick of watchNicks) {
-    const key = nick.toLowerCase();
-    const isOnline = onlineSet.has(key);
-    const entry = playtime[nick] || { accumulatedMs: 0, sessionStartMs: 0, lastSeenOnline: false, lastCheckDate: null };
-    if (isOnline) {
-      if (!entry.lastSeenOnline) {
-        entry.sessionStartMs = now;
-        entry.lastSeenOnline = true;
-        changed = true;
-      }
-    } else {
-      if (entry.lastSeenOnline && entry.sessionStartMs) {
-        const sessionMs = now - entry.sessionStartMs;
-        entry.accumulatedMs = (entry.accumulatedMs || 0) + sessionMs;
-        entry.sessionStartMs = 0;
-        entry.lastSeenOnline = false;
-        changed = true;
-      }
-    }
-    entry.lastCheckDate = today;
-    playtime[nick] = entry;
-  }
-  if (changed) set(WATCH_PLAYTIME_KEY, playtime);
 }
 
 async function requestPlayersReport(botName, reqId, timeoutMs = 10000) {
   return new Promise(resolve => {
     const timer = setTimeout(() => { pendingPlayersReports.delete(reqId); resolve(null); }, timeoutMs);
-    pendingPlayersReports.set(reqId, data => { clearTimeout(timer); resolve(data); });
+    pendingPlayersReports.set(reqId, { botName, resolve: data => { clearTimeout(timer); resolve(data); } });
     if (!sendCommand(botName, { action: 'players', reqId })) {
       clearTimeout(timer);
       pendingPlayersReports.delete(reqId);
@@ -513,18 +498,16 @@ function formatPlaytimeReport(chatId) {
   const list = Array.isArray(watch[chatId]) ? watch[chatId] : [];
   if (!list.length) return '📭 Список пуст. Добавь ники через /watchadd.';
   const playtime = get(WATCH_PLAYTIME_KEY, {});
-  const today = kyivDateParts(Date.now()).date;
+  const now = Date.now();
+  const today = kyivDateParts(now).date;
   let msg = `⏱ *Время в игре за ${today}*\n\n`;
   for (const nick of list) {
-    const entry = playtime[nick] || {};
-    let totalMs = entry.accumulatedMs || 0;
-    if (entry.lastSeenOnline && entry.sessionStartMs) {
-      totalMs += Date.now() - entry.sessionStartMs;
-    }
+    const entry = playtime[String(nick).toLowerCase()] || {};
+    const totalMs = totalFor(entry, now);
     const h = Math.floor(totalMs / 3600000);
     const m = Math.floor((totalMs % 3600000) / 60000);
     const status = entry.lastSeenOnline ? '🟢 Online' : '⚪ Offline';
-    msg += `• \`${nick}\`: ${h}ч ${m}м (${status})\n`;
+    msg += `• \`${escapeMarkdown(nick)}\`: ${h}ч ${m}м (${status})\n`;
   }
   return msg;
 }
@@ -698,6 +681,7 @@ async function initBotMenu() {
       { command: 'autoclickoff', description: 'Выкл. автокликер (/autoclickoff <алиас>)' },
       { command: 'setswing', description: 'Тайминг удара (/setswing <алиас> <мс|auto>)' },
       { command: 'pos', description: 'Координаты (/pos <алиас>)' },
+      { command: 'dropall', description: 'Выбросить инвентарь (/dropall <ник|алиас>)' },
       { command: 'stopspam', description: 'Остановить весь спам' },
       { command: 'lock', description: 'Заблокировать регистрацию (админ)' },
       { command: 'unlock', description: 'Разблокировать регистрацию (админ)' },
@@ -748,7 +732,7 @@ async function poll() {
         const cmd = parts[0].toLowerCase();
 
         if (cmd === '/start') {
-          let msg = '🤖 *Twins Telegram Hub*\n\nТвой Telegram зарегистрирован как основной.\n\nКоманды управления:\n`/addtwin <ник>` - привязать твинка\n`/deltwin <ник>` - отвязать твинка\n`/alias <бот> <алиас>` - задать алиас\n`/unalias <алиас>` - удалить алиас\n`/starttwin <алиас>` - запустить твинка\n`/stoptwin <алиас>` - остановить твинка\n`/startmain` - запустить мейн-бота\n`/stopmain` - остановить мейн-бота\n`/status` - список и статус ботов\n`/players <бот>` - онлайн игроков\n`/watchadd <ник>` - добавить в отчёт (можно несколько через пробел)\n`/watchdel <ник>` - убрать из отчёта (несколько через пробел)\n`/watchlist` - список отчёта (22:00 Kyiv)\n`/watchnow` - вызвать отчёт сейчас\n`/chat <алиас> <текст>` - написать в чат\n`/meowon <алиас>` - вкл. мяуканье\n`/meowoff <алиас>` - выкл. мяуканье\n`/meowcd <алиас> <время>` - кулдаун мяуканья\n`/autorepon <алиас>` - вкл. авто-респекты\n`/autorepoff <алиас>` - выкл. авто-респекты\n`/spamlist <алиас>` - список спам-задач\n`/addspam <алиас> <сек> <текст>` - добавить спам-задачу\n`/delspam <алиас> <номер>` - удалить спам-задачу\n`/autoclickon <алиас>` - вкл. автокликер\n`/autoclickoff <алиас>` - выкл. автокликер\n`/setswing <алиас> <мс|auto>` - тайминг удара\n`/pos <алиас>` - координаты твинка\n`/mainstreamallon` - дублировать ВЕСЬ чат мейна\n`/mainstreamalloff` - только сообщения с ником мейна\n`/stopspam` - остановить спам';
+          let msg = '🤖 *Twins Telegram Hub*\n\nТвой Telegram зарегистрирован как основной.\n\nКоманды управления:\n`/addtwin <ник>` - привязать твинка\n`/deltwin <ник>` - отвязать твинка\n`/alias <бот> <алиас>` - задать алиас\n`/unalias <алиас>` - удалить алиас\n`/starttwin <алиас>` - запустить твинка\n`/stoptwin <алиас>` - остановить твинка\n`/addmain <ник>` - привязать мейн\n`/delmain <ник>` - отвязать мейн\n`/resettoken` - перевыпустить токен\n`/startmain` - запустить мейн-бота\n`/stopmain` - остановить мейн-бота\n`/status` - список и статус ботов\n`/players <бот>` - онлайн игроков\n`/watchadd <ник>` - добавить в отчёт (можно несколько через пробел)\n`/watchdel <ник>` - убрать из отчёта (несколько через пробел)\n`/watchlist` - список отчёта (22:00 Kyiv)\n`/watchnow` - вызвать отчёт сейчас\n`/watchstats` - наигранное время за сегодня\n`/mainstreamon` / `/mainstreamoff` - дублирование чата мейна\n`/voice <1|2> <on|off|reconnect|channel|status>` - Discord-голос\n`/dropall <ник|алиас>` - выбросить инвентарь\n`/chat <алиас> <текст>` - написать в чат\n`/meowon <алиас>` - вкл. мяуканье\n`/meowoff <алиас>` - выкл. мяуканье\n`/meowcd <алиас> <время>` - кулдаун мяуканья\n`/autorepon <алиас>` - вкл. авто-респекты\n`/autorepoff <алиас>` - выкл. авто-респекты\n`/spamlist <алиас>` - список спам-задач\n`/addspam <алиас> <сек> <текст>` - добавить спам-задачу\n`/delspam <алиас> <номер>` - удалить спам-задачу\n`/autoclickon <алиас>` - вкл. автокликер\n`/autoclickoff <алиас>` - выкл. автокликер\n`/setswing <алиас> <мс|auto>` - тайминг удара\n`/pos <алиас>` - координаты твинка\n`/mainstreamallon` - дублировать ВЕСЬ чат мейна\n`/mainstreamalloff` - только сообщения с ником мейна\n`/stopspam` - остановить спам';
           if (isAdmin(chatId)) {
             msg += '\n\n👑 *Админ-панель:*\nСтатус регистрации: ' + (isRegistrationLocked() ? '🔴 Заблокирована' : '🟢 Открыта') + '\n`/lock` - заблокировать\n`/unlock` - разблокировать\n`/users` - список юзеров\n`/testserver` - на тестовый\n`/mainserver` - на основной';
           }
@@ -1326,7 +1310,18 @@ async function poll() {
           const starting = cmd === '/startmain' || cmd === '/mainon';
           const target = resolveMainTarget(readJSON(MAINS_APPROVED_FILE), parts[1], chatId, isAdmin(chatId));
           if (target.error === 'no_main') {
-            await sendMessage(chatId, '❌ У тебя нет привязанного мейна. Используй `/addmain <ник>`.');
+            // ponytail: админ без аргумента по-прежнему управляет системным twins-main
+            if (isAdmin(chatId) && !parts[1]) {
+              const cmdStr = (process.env.USER_SYSTEMD === 'true' ? 'systemctl --user ' : 'sudo systemctl ')
+                + (starting ? 'start' : 'stop') + ' twins-main';
+              require('child_process').exec(cmdStr, (err) => {
+                sendMessage(chatId, err
+                  ? `❌ Ошибка ${starting ? 'запуска' : 'остановки'} мейн-бота: ${err.message}`
+                  : `${starting ? '🟢' : '🔴'} Мейн-бот ${starting ? 'запущен' : 'остановлен'}.`);
+              });
+            } else {
+              await sendMessage(chatId, '❌ У тебя нет привязанного мейна. Используй `/addmain <ник>`.');
+            }
             continue;
           }
           if (target.error === 'forbidden') {
@@ -1340,7 +1335,7 @@ async function poll() {
           const targetBot = target.botName;
           if (clients.has(targetBot.toLowerCase())) {
             sendCommand(targetBot, { action: starting ? 'start' : 'stoptwin' });
-            await sendMessage(chatId, `${starting ? '🟢' : '🔴'} Команда ${starting ? 'запуска' : 'остановки'} отправлена мейн-боту *${escapeMarkdown(targetBot)}* через WebSocket.`);
+            await sendMessage(chatId, `${starting ? '🟢' : '🔴'} Команда ${starting ? 'запуска' : 'остановки'} отправлена мейн-боту *${escapeMarkdown(targetBot)}* через WebSocket.`, 'Markdown');
           } else if (isAdmin(chatId)) {
             const cmdStr = (process.env.USER_SYSTEMD === 'true' ? 'systemctl --user ' : 'sudo systemctl ')
               + (starting ? 'start' : 'stop') + ' twins-main';
@@ -1350,7 +1345,7 @@ async function poll() {
                 : `${starting ? '🟢' : '🔴'} Мейн-бот ${starting ? 'запущен' : 'остановлен'}.`);
             });
           } else {
-            await sendMessage(chatId, `❌ Мейн-бот *${escapeMarkdown(targetBot)}* не подключён к хабу. Запусти его локально через run_main.bat.`);
+            await sendMessage(chatId, `❌ Мейн-бот *${escapeMarkdown(targetBot)}* не подключён к хабу. Запусти его локально через run\\_main.bat.`, 'Markdown');
           }
         }
         else if (cmd === '/status' || cmd === '/list') {

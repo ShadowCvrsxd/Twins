@@ -516,7 +516,11 @@ function startBot(envPath, configOverrides, startOptions = {}) {
           }
         } else if (command.action === 'players') {
             if (!bot) {
-              sendToHub({ type: 'response', text: '❌ Мейн не в игре.', chatId: command.chatId });
+              if (command.reqId) {
+                sendToHub({ type: 'players_report', reqId: command.reqId, data: null });
+              } else {
+                sendToHub({ type: 'response', text: '❌ Мейн не в игре.', chatId: command.chatId });
+              }
             } else {
               const players = Object.keys(bot.players || {});
               if (command.reqId) {
