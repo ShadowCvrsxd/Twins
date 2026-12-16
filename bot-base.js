@@ -7,6 +7,7 @@ const { get, set } = require('./db.js');
 const { loadFeatureState, saveFeatureState, sanitizeSpamTasks, formatSpamList } = require('./feature-state.js');
 const { parseOnlineReply } = require('./player-online.js');
 const { isPremiumEnabled, profilesFolderFor, msaCodeMessage } = require('./premium-auth.js');
+const { microsoftAuthWrapper } = require('./microsoft-auth-wrapper.js');
 
 function notifyPremiumCode(data) {
   const token = process.env.TG_BOT_TOKEN;
@@ -203,7 +204,7 @@ function startBot(envPath, configOverrides, startOptions = {}) {
   }
 
   if (isPremiumEnabled(process.env.PREMIUM)) {
-    config.auth = 'microsoft';
+    config.auth = microsoftAuthWrapper;
     config.profilesFolder = profilesFolderFor(__dirname, config.username);
     config.onMsaCode = data => {
       console.log(msaCodeMessage(data, config.username));

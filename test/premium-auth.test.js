@@ -28,7 +28,7 @@ check('device-code message contains link, code and account', () => {
 check('source guard: PREMIUM wiring and gitignore', () => {
   const bot = fs.readFileSync(path.join(__dirname, '../bot-base.js'), 'utf8');
   const ignore = fs.readFileSync(path.join(__dirname, '../.gitignore'), 'utf8');
-  for (const needle of ['isPremiumEnabled(process.env.PREMIUM)', "config.auth = 'microsoft'", 'config.profilesFolder', 'config.onMsaCode', 'notifyPremiumCode', 'ADMIN_TG_ID']) {
+  for (const needle of ['isPremiumEnabled(process.env.PREMIUM)', "config.auth = microsoftAuthWrapper", 'config.profilesFolder', 'config.onMsaCode', 'notifyPremiumCode', 'ADMIN_TG_ID', 'microsoft-auth-wrapper']) {
     assert.ok(bot.includes(needle), `в bot-base.js нет «${needle}»`);
   }
   assert.ok(ignore.includes('auth-cache/'), 'auth-cache/ не в .gitignore');
