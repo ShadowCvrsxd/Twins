@@ -1335,7 +1335,7 @@ async function poll() {
           const targetBot = target.botName;
           if (clients.has(targetBot.toLowerCase())) {
             sendCommand(targetBot, { action: starting ? 'start' : 'stoptwin' });
-            await sendMessage(chatId, `${starting ? '🟢' : '🔴'} Команда ${starting ? 'запуска' : 'остановки'} отправлена мейн-боту *${escapeMarkdown(targetBot)}* через WebSocket.`, 'Markdown');
+            await sendMessage(chatId, `${starting ? '🟢' : '🔴'} Команда ${starting ? 'запуска' : 'остановки'} отправлена мейн-боту ${targetBot} через WebSocket.`);
           } else if (isAdmin(chatId)) {
             const cmdStr = (process.env.USER_SYSTEMD === 'true' ? 'systemctl --user ' : 'sudo systemctl ')
               + (starting ? 'start' : 'stop') + ' twins-main';
@@ -1345,7 +1345,7 @@ async function poll() {
                 : `${starting ? '🟢' : '🔴'} Мейн-бот ${starting ? 'запущен' : 'остановлен'}.`);
             });
           } else {
-            await sendMessage(chatId, `❌ Мейн-бот *${escapeMarkdown(targetBot)}* не подключён к хабу. Запусти его локально через run\\_main.bat.`, 'Markdown');
+            await sendMessage(chatId, `❌ Мейн-бот ${targetBot} не подключён к хабу. Запусти его локально через run_main.bat.`);
           }
         }
         else if (cmd === '/status' || cmd === '/list') {
