@@ -504,7 +504,7 @@ function formatPlaytimeReport(chatId) {
     const h = Math.floor(totalMs / 3600000);
     const m = Math.floor((totalMs % 3600000) / 60000);
     const status = entry.lastSeenOnline ? '🟢 Online' : '⚪ Offline';
-    msg += `• \`${escapeMarkdown(nick)}\`: ${h}ч ${m}м (${status})\n`;
+    msg += `• \`${nick}\`: ${h}ч ${m}м (${status})\n`;
   }
   return msg;
 }

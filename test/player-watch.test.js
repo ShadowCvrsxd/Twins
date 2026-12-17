@@ -111,11 +111,12 @@ check('source guard:-playtime и исправления ревью', () => {
   for (const needle of [
     "require('./playtime.js')", 'applyPoll(', 'totalFor(', 'playtimePollBusy',
     "crypto.randomBytes(8).toString('hex')", 'pending.botName === socket.botName',
-    "time < '22:00' || time > '22:05'", "escapeMarkdown(nick)",
+    "time < '22:00' || time > '22:05'",
     "if (isAdmin(chatId) && !parts[1])", "command: 'dropall'"
   ]) {
     assert.ok(hub.includes(needle), `в tg-hub.js нет «${needle}»`);
   }
+  assert.ok(!hub.includes('escapeMarkdown(nick)'), 'ник в code span не экранируется (иначе виден \\_)');
   assert.ok(bot.includes("type: 'players_report', reqId: command.reqId, data: null"), 'offline players_report');
   assert.ok(utils.includes('!streamAll[chatId] && !isIncomingDm'), 'ЛС-пинг без упоминания ника');
 });
