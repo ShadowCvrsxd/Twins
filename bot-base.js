@@ -177,7 +177,7 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     host: process.env.MINECRAFT_HOST || process.env.MAIN_SERVER_HOST || '5.83.140.251',
     port: parseInt(process.env.MINECRAFT_PORT || process.env.MAIN_SERVER_PORT || 25809),
     username: configOverrides.username || process.env.USERNAME,
-    version: false, // ponytail: авто-негошиация протокола (сервер 26.3 = protocol 777)
+    version: '26.1', // ponytail: сервер реально отдаёт protocol 775; фиксируем, чтобы не делать status ping до логина
     brand: 'Баребухи',
     viewDistance: 'short',          // ponytail: 8 чанков; числовой 7 в задеплоенном рантайме невалиден
     loadInternalChunks: false,     // ponytail: не качаем мир вообще (избегаем таймаутов)
