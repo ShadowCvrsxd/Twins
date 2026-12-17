@@ -46,13 +46,17 @@ check('регистр: ключ всегда lowercase', () => {
 });
 
 check('totalFor добавляет живую сессию с капом', () => {
-  const base = { accumulatedMs: 60000, lastSeenOnline: true, lastPollMs: day1 };
+  const base = { date: '2026-12-15', accumulatedMs: 60000, lastSeenOnline: true, lastPollMs: day1 };
   assert.strictEqual(totalFor(base, day1 + 60000), 120000);
   assert.strictEqual(totalFor(base, day1 + 60 * 60000), 60000 + MAX_POLL_GAP_MS);
 });
 
 check('totalFor offline не добавляет', () => {
-  assert.strictEqual(totalFor({ accumulatedMs: 60000, lastSeenOnline: false, lastPollMs: day1 }, day2), 60000);
+  assert.strictEqual(totalFor({ date: '2026-12-16', accumulatedMs: 60000, lastSeenOnline: false, lastPollMs: day2 }, day2 + 60000), 60000);
+});
+
+check('totalFor вчерашний день -> 0', () => {
+  assert.strictEqual(totalFor({ date: '2026-12-15', accumulatedMs: 60000, lastSeenOnline: false, lastPollMs: day1 }, day2), 0);
 });
 
 console.log(failed === 0 ? '--- ALL PASS ---' : `--- ${failed} test(s) failed ---`);

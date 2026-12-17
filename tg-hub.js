@@ -320,9 +320,9 @@ const MEOW_FILE = 'meow_settings';
 const AUTORESPECT_FILE = 'autorespect_settings';
 const WATCH_KEY = 'watch_players';
 const WATCH_PLAYTIME_KEY = 'watch_playtime';
+const WATCH_REPORT_DATE_KEY = 'watch_report_last_date';
 
 let reportReqCounter = 0;
-let lastWatchReportDate = null;
 const watchBusy = new Set();
 let playtimePollBusy = false;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -401,9 +401,9 @@ async function runDailyWatchReport(targetChats = null) {
 function startWatchScheduler() {
   setInterval(() => {
     const { date, time } = kyivDateParts(Date.now());
-    if (lastWatchReportDate === date) return;
-    if (time < '22:00' || time > '22:05') return;
-    lastWatchReportDate = date;
+    if (get(WATCH_REPORT_DATE_KEY, '') === date) return;
+    if (time < '22:00') return;
+    set(WATCH_REPORT_DATE_KEY, date);
     runDailyWatchReport().catch(e => console.error('[Watch] Ошибка отчёта:', e.message));
   }, 60000);
 }
@@ -448,16 +448,22 @@ async function pollWatchPlayers() {
     if (!bots.length) return;
     const now = Date.now();
     const onlineSet = new Set();
+    let gotReport = false;
     for (const botName of bots) {
       const reqId = `tab_${crypto.randomBytes(8).toString('hex')}`;
       const data = await requestPlayersReport(botName, reqId, 10000);
       if (!data || !data.players) continue;
+      gotReport = true;
       for (const nick of data.players) {
         const key = nick.toLowerCase();
         if (watchNicks.some(n => n.toLowerCase() === key)) {
           onlineSet.add(key);
         }
       }
+    }
+    if (!gotReport) {
+      console.error('[WatchPlaytime] Нет списка игроков ни от одного бота — опрос пропущен.');
+      return;
     }
     const playtime = get(WATCH_PLAYTIME_KEY, {});
     const { store, changed } = applyPoll(playtime, watchNicks, onlineSet, now);
@@ -503,7 +509,7 @@ function formatPlaytimeReport(chatId) {
     const totalMs = totalFor(entry, now);
     const h = Math.floor(totalMs / 3600000);
     const m = Math.floor((totalMs % 3600000) / 60000);
-    const status = entry.lastSeenOnline ? '🟢 Online' : '⚪ Offline';
+    const status = entry.date === today && entry.lastSeenOnline ? '🟢 Online' : '⚪ Offline';
     msg += `• \`${nick}\`: ${h}ч ${m}м (${status})\n`;
   }
   return msg;

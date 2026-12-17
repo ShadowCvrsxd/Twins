@@ -66,6 +66,7 @@ function applyPoll(store, nicks, onlineKeys, nowMs) {
 
 function totalFor(entry, nowMs) {
   if (!entry) return 0;
+  if (entry.date !== kyivDateParts(nowMs).date) return 0;
   let total = entry.accumulatedMs || 0;
   if (entry.lastSeenOnline && entry.lastPollMs) {
     total += Math.min(Math.max(0, nowMs - entry.lastPollMs), MAX_POLL_GAP_MS);

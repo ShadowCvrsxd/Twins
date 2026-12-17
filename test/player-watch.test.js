@@ -111,7 +111,7 @@ check('source guard:-playtime и исправления ревью', () => {
   for (const needle of [
     "require('./playtime.js')", 'applyPoll(', 'totalFor(', 'playtimePollBusy',
     "crypto.randomBytes(8).toString('hex')", 'pending.botName === socket.botName',
-    "time < '22:00' || time > '22:05'",
+    "time < '22:00'",
     "if (isAdmin(chatId) && !parts[1])", "command: 'dropall'"
   ]) {
     assert.ok(hub.includes(needle), `в tg-hub.js нет «${needle}»`);

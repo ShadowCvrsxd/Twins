@@ -688,7 +688,7 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     ws.on('close', () => {
       if (hubSocket === ws) hubSocket = null;
       const hasOpenSocket = !!(hubSocket && (hubSocket.readyState === WebSocket.OPEN || hubSocket.readyState === WebSocket.CONNECTING));
-      if (!shouldScheduleReconnect({ hubSocketState: hubSocket && hubSocket.readyState, hasOpenSocket, isManualQuit, reconnectScheduled })) {
+      if (!shouldScheduleReconnect({ hubSocketState: hubSocket && hubSocket.readyState, hasOpenSocket, reconnectScheduled })) {
         console.log(`[WebSocket] Бот ${botName} отключен. Реконнект не требуется.`);
         return;
       }
@@ -794,7 +794,7 @@ function startBot(envPath, configOverrides, startOptions = {}) {
         console.log(`[Команда] Ошибка выполнения ${command}: неверные аргументы`);
         return false;
       }
-      const interval = setInterval(() => botInstance.chat(msg), delay);
+      const interval = setInterval(() => { if (bot) { try { bot.chat(msg); } catch (e) {} } }, delay);
       spamTasks.push({ msg, interval, delay: parts[1] });
       saveSpamTasks(spamTasks);
       console.log(`[Команда] Успешно выполнено: ${command} с задержкой ${parts[1]}с`);
@@ -1149,6 +1149,8 @@ function startBot(envPath, configOverrides, startOptions = {}) {
     bot.on('end', (reason) => {
       if (bot !== null && self !== bot) return; // ponytail: 'end' от устаревшего инстанса — новый уже живёт
       stopAutoClick();
+      spamTasks.forEach(t => clearInterval(t.interval));
+      spamTasks = [];
       if (pendingOnline) {
         sendToHub({ type: 'online_report', reqId: pendingOnline.reqId, player: pendingOnline.player, data: null, error: 'bot_offline' });
         clearTimeout(pendingOnline.timer);
@@ -1159,8 +1161,9 @@ function startBot(envPath, configOverrides, startOptions = {}) {
           try { bot._client.end(); } catch (e) {}
       }
       clearTimeout(spawnTimeout);
-      if (bot) {
-          sendToHub({ type: 'status', online: false, username: bot.username || config.username });
+      const deadBot = bot || self;
+      if (deadBot) {
+          sendToHub({ type: 'status', online: false, username: deadBot.username || config.username });
       }
       bot = null;
       console.log(`[Система] Соединение закрыто. Причина: ${reason}`);
