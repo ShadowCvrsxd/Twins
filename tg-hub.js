@@ -353,10 +353,7 @@ function pickWatchBot(chatId) {
   const bots = Array.isArray(approved) ? approved : [];
   const connected = bots.filter(b => clients.has(String(b).toLowerCase()));
   if (connected.length) return connected[0];
-  const statuses = get('bots_status', {});
-  const online = bots.filter(b => statuses[String(b).toLowerCase()] && statuses[String(b).toLowerCase()].online);
-  online.sort((a, b) => (statuses[String(a).toLowerCase()].onlineSince || 0) - (statuses[String(b).toLowerCase()].onlineSince || 0));
-  return online[0] || null;
+  return null;
 }
 
 function requestOnlineReport(botName, player, reqId, timeoutMs = 8000) {
