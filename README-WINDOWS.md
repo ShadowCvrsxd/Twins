@@ -101,6 +101,9 @@ Replace every example value. Leave the names on the left exactly as they are.
 
 - For **portable**: don't run `install.bat`. Node.js and all dependencies are already inside.
 - For the **node build** (only if Node.js 22.5+ is installed): run `install.bat` **once** before the first launch.
+- To let a script install Git and Node.js with winget, pull the repository and run `npm install`, open PowerShell in this folder and run:
+  `powershell -ExecutionPolicy Bypass -File .\setup-windows.ps1`
+  It installs to `%USERPROFILE%\Twins` by default; pass `-InstallDir D:\Twins` to choose another folder.
 
 Then, in the extracted folder:
 

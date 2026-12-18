@@ -70,7 +70,7 @@ jobs:
             'bot.js','bot-2.js','bot-main.js','bot-base.js','feature-state.js','hub-util.js','utils.js','db.js',
             'player-online.js','premium-auth.js','microsoft-auth-wrapper.js',
             'package.json','package-lock.json','LICENSE','.env.client','.env.example',
-            'install.bat','run_bot1.bat','run_bot2.bat','run_main.bat','README-WINDOWS.md','README.md','README-RU.md'
+            'install.bat','setup-windows.ps1','run_bot1.bat','run_bot2.bat','run_main.bat','README-WINDOWS.md','README.md','README-RU.md'
           )
           foreach ($file in $files) {
             if (-not (Test-Path $file)) { throw "Missing release file: $file" }
