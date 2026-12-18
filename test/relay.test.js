@@ -564,5 +564,15 @@ relayChatToTelegram({ isMain: true, ownerId: 'chat2', botName: 'wafariel', text:
 assert.strictEqual(calls.length, 1);
 assert.strictEqual(calls[0][0], 'chat2');
 console.log('✓ foreign main DM isolation passed');
+resetStore();
+store.main_chat_streaming = { chat1: true, chat2: true };
+store.main_chat_stream_all = { chat1: true, chat2: true };
+store.mains_approved = { chat2: ['wafariel'] };
+store.links_approved = { chat1: ['bot1'] };
+relayChatToTelegram({ isMain: true, ownerId: 'chat2', botName: 'wafariel', text: '| ⭐ wafariel › это из-за того что я с ру айпи сижу' }, relayDeps);
+assert.strictEqual(calls.length, 1, 'чат мейна должен уходить только владельцу');
+assert.strictEqual(calls[0][0], 'chat2');
+assert.strictEqual(hubCalls.length, 0);
+console.log('✓ main chat owner isolation passed');
 
 console.log('--- All tests passed ---');
