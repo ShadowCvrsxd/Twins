@@ -350,16 +350,19 @@ function reconstructFromEntities(text, entities) {
 
 function pickWatchBot(chatId) {
   const approved = get('links_approved', {})[chatId] || [];
-  const bots = Array.isArray(approved) ? approved : [];
-  const connected = bots.filter(b => clients.has(String(b).toLowerCase()));
-  if (connected.length) return connected[0];
-  return null;
+  const mains = get('mains_approved', {})[chatId] || [];
+  const bots = [
+    ...(Array.isArray(approved) ? approved : []),
+    ...(Array.isArray(mains) ? mains : [])
+  ];
+  const connected = bots.find(b => clients.has(String(b).toLowerCase()));
+  return connected || null;
 }
 
 function requestOnlineReport(botName, player, reqId, timeoutMs = 8000) {
   return new Promise(resolve => {
     const timer = setTimeout(() => { pendingReports.delete(reqId); resolve(null); }, timeoutMs);
-    pendingReports.set(reqId, { botName, resolve: data => { clearTimeout(timer); resolve(data); } });
+    pendingReports.set(reqId, { botName: String(botName).toLowerCase(), resolve: data => { clearTimeout(timer); resolve(data); } });
     if (!sendCommand(botName, { action: 'online', player, reqId })) {
       clearTimeout(timer);
       pendingReports.delete(reqId);
@@ -476,7 +479,7 @@ async function pollWatchPlayers() {
 async function requestPlayersReport(botName, reqId, timeoutMs = 10000) {
   return new Promise(resolve => {
     const timer = setTimeout(() => { pendingPlayersReports.delete(reqId); resolve(null); }, timeoutMs);
-    pendingPlayersReports.set(reqId, { botName, resolve: data => { clearTimeout(timer); resolve(data); } });
+    pendingPlayersReports.set(reqId, { botName: String(botName).toLowerCase(), resolve: data => { clearTimeout(timer); resolve(data); } });
     if (!sendCommand(botName, { action: 'players', reqId })) {
       clearTimeout(timer);
       pendingPlayersReports.delete(reqId);
