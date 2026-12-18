@@ -42,7 +42,7 @@ function sendChatMessage(chatId, text, parseMode = null) {
 const http = require('http');
 
 // Security: exact least-privilege allowlist for HTTP /state reads (see tg-chat-bot.js apiGet/apiSet surface); secrets/unknown -> 403.
-const STATE_KEY_ALLOWLIST = new Set(['links_approved','mains_approved','bots_status','chat_streaming','bot_aliases','chat_display_mode','chat_global_mode','chat_sender_selection']);
+const STATE_KEY_ALLOWLIST = new Set(['links_approved','mains_approved','bots_status','chat_streaming','main_chat_streaming','bot_aliases','chat_display_mode','chat_global_mode','chat_sender_selection']);
 
 // API Server (Port 8089) - initialized explicitly for visibility
 const apiServer = http.createServer((req, res) => {

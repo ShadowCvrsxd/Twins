@@ -42,6 +42,7 @@ const APPROVED_FILE = 'links_approved';
 const MAINS_APPROVED_FILE = 'mains_approved';
 const STATUS_FILE = 'bots_status';
 const STREAMING_FILE = 'chat_streaming';
+const MAIN_STREAMING_FILE = 'main_chat_streaming';
 const ALIASES_FILE = 'bot_aliases';
 const DISPLAY_MODE_FILE = 'chat_display_mode';
 const GLOBAL_MODE_FILE = 'chat_global_mode';
@@ -568,12 +569,19 @@ async function poll() {
             continue;
           }
 
-          const streaming = await readJSON(STREAMING_FILE);
-          if (!streaming[chatId]) streaming[chatId] = {};
-          streaming[chatId][targetBot.toLowerCase()] = true;
-          await writeJSON(STREAMING_FILE, streaming);
-
-          await sendMessage(chatId, `🟢 Трансляция чата для твинка *${escapeMarkdown(targetBot)}* включена в этот чат.`);
+          const isMainTarget = userMains.some(b => b.toLowerCase() === targetBot.toLowerCase());
+          if (isMainTarget) {
+            const mainStreaming = await readJSON(MAIN_STREAMING_FILE);
+            mainStreaming[chatId] = true;
+            await writeJSON(MAIN_STREAMING_FILE, mainStreaming);
+            await sendMessage(chatId, `🟢 Трансляция чата для мейн-бота *${escapeMarkdown(targetBot)}* включена в этот чат.`);
+          } else {
+            const streaming = await readJSON(STREAMING_FILE);
+            if (!streaming[chatId]) streaming[chatId] = {};
+            streaming[chatId][targetBot.toLowerCase()] = true;
+            await writeJSON(STREAMING_FILE, streaming);
+            await sendMessage(chatId, `🟢 Трансляция чата для твинка *${escapeMarkdown(targetBot)}* включена в этот чат.`);
+          }
         }
         else if (cmd === '/streamoff' || cmd === '/chatoff') {
           if (userBots.length === 0) {
@@ -592,13 +600,20 @@ async function poll() {
             continue;
           }
 
-          const streaming = await readJSON(STREAMING_FILE);
-          if (streaming[chatId]) {
-            streaming[chatId][targetBot.toLowerCase()] = false;
-            await writeJSON(STREAMING_FILE, streaming);
+          const isMainTarget = userMains.some(b => b.toLowerCase() === targetBot.toLowerCase());
+          if (isMainTarget) {
+            const mainStreaming = await readJSON(MAIN_STREAMING_FILE);
+            mainStreaming[chatId] = false;
+            await writeJSON(MAIN_STREAMING_FILE, mainStreaming);
+            await sendMessage(chatId, `🔴 Трансляция чата для мейн-бота *${escapeMarkdown(targetBot)}* выключена.`);
+          } else {
+            const streaming = await readJSON(STREAMING_FILE);
+            if (streaming[chatId]) {
+              streaming[chatId][targetBot.toLowerCase()] = false;
+              await writeJSON(STREAMING_FILE, streaming);
+            }
+            await sendMessage(chatId, `🔴 Трансляция чата для твинка *${escapeMarkdown(targetBot)}* выключена.`);
           }
-
-          await sendMessage(chatId, `🔴 Трансляция чата для твинка *${escapeMarkdown(targetBot)}* выключена.`);
         }
         else if (cmd === '/display' || cmd === '/mode') {
           const modeArg = parts[1] ? parts[1].toLowerCase() : '';
@@ -620,6 +635,7 @@ async function poll() {
             await sendMessage(chatId, '📭 У тебя нет привязанных ботов. Привяжи их через мейн-бота.');
           } else {
             const streaming = await readJSON(STREAMING_FILE);
+            const mainStreaming = await readJSON(MAIN_STREAMING_FILE);
             const userStream = streaming[chatId] || {};
             const aliases = (await readJSON(ALIASES_FILE))[chatId] || {};
             const modes = await readJSON(DISPLAY_MODE_FILE);
@@ -629,7 +645,7 @@ async function poll() {
             
             let msg = `💬 *Статус трансляций чата (режим: ${escapeMarkdown(currentMode)}, глобальный чат: ${isGlobal ? '🟢 ВКЛ' : '🔴 ВЫКЛ'}):*\n\n`;
             userMains.forEach((botName) => {
-              const isStreaming = !!userStream[botName.toLowerCase()];
+              const isStreaming = !!mainStreaming[chatId];
               msg += `• *${escapeMarkdown(botName)}* (мейн-бот)\n   Трансляция в ТГ: ${isStreaming ? '🟢 ВКЛ' : '🔴 ВЫКЛ'}\n\n`;
             });
             userTwins.forEach((botName, index) => {
