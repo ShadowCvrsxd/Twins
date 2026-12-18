@@ -213,7 +213,7 @@ function relayChatToTelegram({ ownerId, botName, text, isMain }, deps) {
       const mainsApproved = get('mains_approved', {});
       const botsStatus = get('bots_status', {}) || {};
       const twinStreaming = get('chat_streaming', {}) || {};
-      const mainNick = (getMainAccount() || '').toLowerCase();
+      const mainNick = (botName || getMainAccount() || '').toLowerCase();
       const cleanedLower = cleanedText.toLowerCase();
       const senderMatch = cleanedLower.match(/(?:^|\|)\s*([^\s›|]+)\s*›/);
       const sender = senderMatch ? senderMatch[1] : '';
@@ -229,6 +229,7 @@ function relayChatToTelegram({ ownerId, botName, text, isMain }, deps) {
         allApproved[chatId].push(...mains);
       }
       for (const [chatId, bots] of Object.entries(allApproved)) {
+        if (isIncomingDm && ownerId && String(chatId) !== String(ownerId)) continue;
         if (!streaming[chatId]) continue;
         // ponytail: входящее ЛС адресовано мейну — пинг идёт даже без упоминания ника
         if (!streamAll[chatId] && !isIncomingDm) {

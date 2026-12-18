@@ -546,5 +546,23 @@ relayChatToTelegram({ isMain: true, text: '✉ | serphut › main › приве
 assert.strictEqual(hubCalls.length, 1, 'входящее ЛС пингует без ника мейна в тексте');
 assert.ok(hubCalls[0][1].includes('@owner'));
 console.log('✓ incoming DM ping without main nick passed');
+resetStore();
+store.main_chat_streaming = { chat1: true, chat2: true };
+store.mains_approved = { chat2: ['wafariel'] };
+store.links_approved = { chat1: ['bot1'] };
+store.tg_users = { chat1: { id: 11, username: 'me' }, chat2: { id: 22, username: 'friend' } };
+relayChatToTelegram({ isMain: true, ownerId: 'chat2', botName: 'wafariel', text: '✉ | steve › привет' }, relayDeps);
+assert.strictEqual(hubCalls.length, 1, 'ЛС чужого мейна не должно пинговать другие чаты');
+assert.strictEqual(hubCalls[0][0], 'chat2');
+assert.ok(hubCalls[0][1].includes('@friend'));
+assert.ok(calls.every(c => c[0] === 'chat2'), 'копия ЛС только владельцу мейна');
+resetStore();
+store.main_chat_streaming = { chat2: true };
+store.mains_approved = { chat2: ['wafariel'] };
+store.links_approved = { chat1: ['bot1'] };
+relayChatToTelegram({ isMain: true, ownerId: 'chat2', botName: 'wafariel', text: 'Steve › wafariel привет' }, relayDeps);
+assert.strictEqual(calls.length, 1);
+assert.strictEqual(calls[0][0], 'chat2');
+console.log('✓ foreign main DM isolation passed');
 
 console.log('--- All tests passed ---');
