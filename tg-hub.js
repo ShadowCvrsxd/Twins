@@ -79,6 +79,10 @@ const apiServer = http.createServer((req, res) => {
         req.on('end', () => {
             try {
                 const command = JSON.parse(body);
+                if (!isSystemToken) {
+                    delete command.chatId;
+                    delete command.ownerChatId;
+                }
                 const targetBot = resolveCommandTarget({ isSystemToken, authorizedBot, command });
                 if (!targetBot) {
                     res.writeHead(400); res.end('Missing targetBot'); return;
@@ -249,8 +253,11 @@ wss.on('connection', (socket, req) => {
             }
 
             if (message.type === 'chat' || message.action === 'chat') {
+                const mainsApproved = readJSON(MAINS_APPROVED_FILE);
+                const botNameLower = (socket.botName || '').toLowerCase();
+                const isMain = !!(socket.ownerId && (mainsApproved[socket.ownerId] || []).some(b => b.toLowerCase() === botNameLower));
                 relayChatToTelegram(
-                    { ownerId: socket.ownerId, botName: socket.botName, text: message.text, isMain: !!message.isMain },
+                    { ownerId: socket.ownerId, botName: socket.botName, text: message.text, isMain },
                     { get, set, sendChatMessage, sendHubMessage: sendMessage, getBotDisplayName, cleanMinecraftText, getMainAccount, getTwinks }
                 );
                 return;

@@ -53,12 +53,17 @@ function killHub(proc) {
   catch (_) { try { proc.kill('SIGKILL'); } catch (e) {} }
 }
 
+const fakeBotMessages = [];
+
 // Connect a fake WS bot and keep it open for the duration
 // The hub expects the auth token to match user_tokens[ownerId] where ownerId is the chat that owns the bot
 // For 'ownedbot', ownerId is 'owner-chat', so we send the token for 'owner-chat'
 function connectFakeBot(port, botName, ownerToken) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}?bot=${botName}`);
+    ws.on('message', (d) => {
+      try { fakeBotMessages.push(JSON.parse(d.toString())); } catch (_) {}
+    });
     let resolved = false;
     const timer = setTimeout(() => {
       if (resolved) return;
@@ -200,6 +205,18 @@ let fakeBot = null;
       ownerChatId: 'owner-chat',      // Spoofed owner (would authorize mainbot if system token)
     }, botAuth);
     check('bot token: spoofed ownerChatId -> routed to own bot (not 403)', spoofed !== 403, true);
+
+    fakeBotMessages.length = 0;
+    const injected = await post({
+      targetBot: 'mainbot',
+      action: 'chat',
+      text: 'hi',
+      chatId: 'foreign-chat',
+      ownerChatId: 'foreign-chat',
+    }, botAuth);
+    check('bot token: injected chatId -> not 403', injected !== 403, true);
+    const chatCmd = fakeBotMessages.find(m => m && (m.type === 'chat' || m.action === 'chat'));
+    check('bot token: chatId stripped from delivered command', !!chatCmd && chatCmd.chatId === undefined && chatCmd.ownerChatId === undefined, true);
 
     console.log('--- hub log (tail) ---');
     console.log(out.s.trim().split('\n').slice(-12).join('\n'));

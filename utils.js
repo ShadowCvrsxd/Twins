@@ -229,7 +229,7 @@ function relayChatToTelegram({ ownerId, botName, text, isMain }, deps) {
         allApproved[chatId].push(...mains);
       }
       for (const [chatId, bots] of Object.entries(allApproved)) {
-        if (ownerId && String(chatId) !== String(ownerId)) continue;
+        if (!ownerId || String(chatId) !== String(ownerId)) continue;
         if (!streaming[chatId]) continue;
         // ponytail: входящее ЛС адресовано мейну — пинг идёт даже без упоминания ника
         if (!streamAll[chatId] && !isIncomingDm) {
@@ -353,7 +353,7 @@ function shouldSend(socket) {
 
 function forwardResponse(message, socket, deps) {
   const { sendMessage } = deps;
-  const chatId = message.chatId || (socket && socket.ownerId);
+  const chatId = socket && socket.ownerId;
   const text = message.text || message.msg;
   if (!chatId || !text) return false;
   sendMessage(chatId, text, message.parseMode || null);
