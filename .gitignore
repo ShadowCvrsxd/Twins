@@ -24,6 +24,7 @@ setup-warp.sh
 *.zip
 *.bat
 !install.bat
+!setup-windows.bat
 !run_bot1.bat
 !run_bot2.bat
 !run_main.bat
