@@ -147,50 +147,6 @@ function sendTelegramNotification(username, text) {
   } catch(e){}
 }
 
-function sendMainTelegramNotification(text) {
-  try {
-    const streaming = get('main_chat_streaming', {});
-    const streamAll = get('main_chat_stream_all', {});
-    const approved = get('links_approved', {});
-    const mainsApproved = get('mains_approved', {});
-    const mainNick = (getMainAccount() || '').toLowerCase();
-    const cleanedText = cleanMinecraftText(text);
-    if (!cleanedText) return;
-
-    const cleanedLower = cleanedText.toLowerCase();
-    // Извлекаем отправителя: токен перед '›' в формате '<префикс> |  Nick › текст'
-    const senderMatch = cleanedLower.match(/(?:^|\|)\s*([^\s›|]+)\s*›/);
-    const sender = senderMatch ? senderMatch[1] : '';
-    const isTwinMsg = sender && getTwinks().some(t => t.toLowerCase() === sender);
-
-    const token = process.env.TG_CHAT_BOT_TOKEN || process.env.TG_BOT_TOKEN;
-    if (!token) return;
-
-    const allApproved = { ...approved };
-    for (const [chatId, mains] of Object.entries(mainsApproved)) {
-      if (!allApproved[chatId]) allApproved[chatId] = [];
-      allApproved[chatId].push(...mains);
-    }
-
-    for (const [chatId, bots] of Object.entries(allApproved)) {
-      if (!streaming[chatId]) continue;
-      if (!streamAll[chatId]) {
-        const isMention = cleanedLower.includes(mainNick);
-        if (!isMention || isTwinMsg) continue;
-      }
-
-      fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: `💬 [мейн] ${cleanedText}`
-        })
-      }).catch(() => {});
-    }
-  } catch(e){}
-}
-
 function escapeTelegramHtml(s) {
   return String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -377,4 +333,4 @@ function formatDropResult(username, items) {
   return `🧹 ${username}: выброшено ${items.length} стаков\n${items.map(i => `${i.name}×${i.count}`).join(', ')}`;
 }
 
-module.exports = { getTwinks, getMainAccount, getBotDisplayName, cleanMinecraftText, mergeTgUser, RESPECT_COOLDOWN, parseCooldown, sendResourcePackAck, dropAll, formatDropResult, updateTraffic, getTraffic, updateBotStatus, sendTelegramNotification, sendMainTelegramNotification, relayChatToTelegram, shouldSend, forwardResponse, applyBotStatus };
+module.exports = { getTwinks, getMainAccount, getBotDisplayName, cleanMinecraftText, mergeTgUser, RESPECT_COOLDOWN, parseCooldown, sendResourcePackAck, dropAll, formatDropResult, updateTraffic, getTraffic, updateBotStatus, sendTelegramNotification, relayChatToTelegram, shouldSend, forwardResponse, applyBotStatus };

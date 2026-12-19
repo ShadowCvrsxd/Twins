@@ -1042,12 +1042,21 @@ function startBot(envPath, configOverrides, startOptions = {}) {
           set('mains_pending', mainsPending);
 
           const mainsApproved = get('mains_approved', {});
+          const linksApproved = get('links_approved', {});
 
           let isOwnedElsewhere = false;
           for (const [ownerChatId, bots] of Object.entries(mainsApproved)) {
             if (bots.some(b => b.toLowerCase() === config.username.toLowerCase()) && ownerChatId !== chatId.toString()) {
               isOwnedElsewhere = true;
               break;
+            }
+          }
+          if (!isOwnedElsewhere) {
+            for (const [ownerChatId, bots] of Object.entries(linksApproved)) {
+              if (bots.some(b => b.toLowerCase() === config.username.toLowerCase()) && ownerChatId !== chatId.toString()) {
+                isOwnedElsewhere = true;
+                break;
+              }
             }
           }
 

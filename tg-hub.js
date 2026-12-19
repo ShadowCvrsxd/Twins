@@ -1102,6 +1102,12 @@ async function poll() {
               mainsApproved[chatId].splice(index, 1);
               writeJSON(MAINS_APPROVED_FILE, mainsApproved);
 
+              const mainStreaming = readJSON('main_chat_streaming');
+              if (mainStreaming[chatId]) {
+                mainStreaming[chatId] = false;
+                writeJSON('main_chat_streaming', mainStreaming);
+              }
+
               const aliases = readJSON(ALIASES_FILE);
               if (aliases[chatId]) {
                 removeAliasesForBot(aliases, chatId, username);
@@ -1134,12 +1140,21 @@ async function poll() {
           }
 
           const approved = readJSON(APPROVED_FILE);
-          
+          const mainsApproved = readJSON(MAINS_APPROVED_FILE);
+
           let alreadyOwnedBy = null;
           for (const [ownerChatId, bots] of Object.entries(approved)) {
             if (bots.some(b => b.toLowerCase() === username.toLowerCase())) {
               alreadyOwnedBy = ownerChatId;
               break;
+            }
+          }
+          if (!alreadyOwnedBy) {
+            for (const [ownerChatId, bots] of Object.entries(mainsApproved)) {
+              if (bots.some(b => b.toLowerCase() === username.toLowerCase())) {
+                alreadyOwnedBy = ownerChatId;
+                break;
+              }
             }
           }
 
@@ -1177,6 +1192,15 @@ async function poll() {
             if (index !== -1) {
               approved[chatId].splice(index, 1);
               writeJSON(APPROVED_FILE, approved);
+
+              const twinStream = readJSON('chat_streaming');
+              if (twinStream[chatId]) {
+                const streamKey = Object.keys(twinStream[chatId]).find(k => k.toLowerCase() === username.toLowerCase());
+                if (streamKey) {
+                  delete twinStream[chatId][streamKey];
+                  writeJSON('chat_streaming', twinStream);
+                }
+              }
               
               const aliases = readJSON(ALIASES_FILE);
               if (aliases[chatId]) {
@@ -1472,7 +1496,8 @@ async function poll() {
     }
     else if (cmd === '/stopspam') {
       const approved = readJSON(APPROVED_FILE);
-      const userBots = approved[chatId] || [];
+      const mainsApproved = readJSON(MAINS_APPROVED_FILE);
+      const userBots = [...(approved[chatId] || []), ...(mainsApproved[chatId] || [])];
       let sent = 0;
       for (const botName of userBots) {
         if (clients.has(botName.toLowerCase())) {
@@ -1553,7 +1578,8 @@ async function poll() {
             }
           } else {
             const approved = readJSON(APPROVED_FILE);
-            const userBots = approved[chatId] || [];
+            const mainsApproved = readJSON(MAINS_APPROVED_FILE);
+            const userBots = [...(approved[chatId] || []), ...(mainsApproved[chatId] || [])];
             if (userBots.length === 0) {
               await sendMessage(chatId, `❌ У тебя нет привязанных твинков.`);
               continue;
