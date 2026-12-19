@@ -59,5 +59,20 @@ check('totalFor вчерашний день -> 0', () => {
   assert.strictEqual(totalFor({ date: '2026-12-15', accumulatedMs: 60000, lastSeenOnline: false, lastPollMs: day1 }, day2), 0);
 });
 
+check('опросы накапливают время и не сбрасывают его после выхода', () => {
+  const t0 = Date.parse('2026-12-15T20:00:00+02:00');
+  const t1 = t0 + 5 * 60000;
+  const t2 = t1 + 5 * 60000;
+  const t3 = t2 + 5 * 60000;
+  let store = {};
+  ({ store } = applyPoll(store, ['Alex'], new Set(['alex']), t0));
+  ({ store } = applyPoll(store, ['Alex'], new Set(['alex']), t1));
+  assert.strictEqual(store.alex.accumulatedMs, 5 * 60000);
+  ({ store } = applyPoll(store, ['Alex'], new Set(), t2));
+  assert.strictEqual(store.alex.accumulatedMs, 10 * 60000);
+  ({ store } = applyPoll(store, ['Alex'], new Set(), t3));
+  assert.strictEqual(store.alex.accumulatedMs, 10 * 60000);
+});
+
 console.log(failed === 0 ? '--- ALL PASS ---' : `--- ${failed} test(s) failed ---`);
 process.exit(failed === 0 ? 0 : 1);

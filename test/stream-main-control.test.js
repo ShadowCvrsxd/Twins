@@ -46,6 +46,13 @@ check(
   '/streamoff never writes main_chat_streaming'
 );
 
+const streamAllBlock = hubSrc.slice(hubSrc.indexOf("cmd === '/mainstreamallon'"), hubSrc.indexOf("cmd === '/gentoken'"));
+check(
+  'mainstreamallon/off не трогает chat_streaming и не теряет флаги твинков',
+  !!streamAllBlock && !/chat_streaming|main_chat_stream_backup/.test(streamAllBlock),
+  'mainstreamallon по-прежнему перезаписывает chat_streaming/backup'
+);
+
 const statusBlock = chatSrc.slice(chatSrc.indexOf("cmd === '/status'"), chatSrc.indexOf("cmd === '/status'") + 1800);
 check(
   'status reads MAIN_STREAMING_FILE',

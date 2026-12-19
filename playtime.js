@@ -38,7 +38,7 @@ function applyPoll(store, nicks, onlineKeys, nowMs) {
     const isOnline = onlineKeys.has(key);
     let accum = 0;
     if (prev.date === today) {
-      accum = wasOnline ? delta : 0;
+      accum = (prev.accumulatedMs || 0) + (wasOnline ? delta : 0);
     } else {
       // ponytail: сессия через полночь — в новый день идёт только часть после 00:00 Kyiv
       if (wasOnline) {

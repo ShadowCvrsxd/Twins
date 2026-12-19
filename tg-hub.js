@@ -856,27 +856,9 @@ async function poll() {
           const streamAll = readJSON('main_chat_stream_all');
           streamAll[chatId] = enabled;
           writeJSON('main_chat_stream_all', streamAll);
-          const twinStream = readJSON('chat_streaming');
-          const backup = readJSON('main_chat_stream_backup');
-          if (enabled) {
-            if (!backup[chatId]) {
-              backup[chatId] = JSON.parse(JSON.stringify(twinStream[chatId] || {}));
-            }
-            twinStream[chatId] = {};
-            writeJSON('main_chat_stream_backup', backup);
-            writeJSON('chat_streaming', twinStream);
-            await sendMessage(chatId, '✅ Дублирование ВСЕГО чата мейна ВКЛ. Стриминг твинков выключен.');
-          } else {
-            if (backup[chatId]) {
-              twinStream[chatId] = backup[chatId];
-              delete backup[chatId];
-              writeJSON('main_chat_stream_backup', backup);
-              writeJSON('chat_streaming', twinStream);
-              await sendMessage(chatId, '✅ Дублирование ВСЕГО чата мейна ВЫКЛ. Стриминг твинков восстановлен.');
-            } else {
-              await sendMessage(chatId, '✅ Дублирование ВСЕГО чата мейна ВЫКЛ.');
-            }
-          }
+          await sendMessage(chatId, enabled
+            ? '✅ Дублирование ВСЕГО чата мейна ВКЛ.'
+            : '✅ Дублирование ВСЕГО чата мейна ВЫКЛ.');
         }
         else if (cmd === '/gentoken') {
           if (!isAdmin(chatId)) { await sendMessage(chatId, '❌ Нет прав.'); continue; }
