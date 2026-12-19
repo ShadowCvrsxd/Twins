@@ -1,6 +1,6 @@
 // T1: pure escapeMarkdown for Telegram legacy-Markdown (parse_mode 'Markdown').
 // Escapes ONLY _ * ` [ with a backslash. Does NOT escape backslash itself.
-const { escapeMarkdown } = require('../hub-util');
+const { escapeMarkdown, markdownToHtml } = require('../hub-util');
 const fs = require('fs');
 const path = require('path');
 
@@ -19,6 +19,12 @@ check('number to string', escapeMarkdown(123), '123');
 check('plain text unchanged', escapeMarkdown('plain'), 'plain');
 check('backslash preserved', escapeMarkdown('a\\b'), 'a\\b');
 
+check('markdownToHtml strips escape backslashes in names', markdownToHtml('*AlexZTI\\_Twin1* (системный: `bot1`, алиасы: `2`)'), '<b>AlexZTI_Twin1</b> (системный: <code>bot1</code>, алиасы: <code>2</code>)');
+check('markdownToHtml preserves escaped underscore inside code', markdownToHtml('алиасы: `a\\_b`'), 'алиасы: <code>a_b</code>');
+check('markdownToHtml escapes HTML chars', markdownToHtml('a < b & c > d'), 'a &lt; b &amp; c &gt; d');
+check('markdownToHtml handles escaped asterisk inside bold', markdownToHtml('*a\\*b*'), '<b>a*b</b>');
+check('markdownToHtml keeps plain backslash', markdownToHtml('a\\b'), 'a\\b');
+
 // T2: static wiring assertions — confirm tg-chat-bot.js sendToGame-path lines use escapeMarkdown
 const chatBotPath = path.resolve(__dirname, '../tg-chat-bot.js');
 const chatBotSrc = fs.readFileSync(chatBotPath, 'utf8');
@@ -29,6 +35,10 @@ function checkSource(name, pattern, shouldExist, description) {
   if (!ok) failed++;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${description}`);
 }
+
+checkSource('sendMessage converts markdown to HTML', /markdownToHtml\(text\)/, true, 'sendMessage applies markdownToHtml');
+checkSource('sendMessage uses HTML parse mode', /parse_mode:\s*'HTML'/, true, 'sendMessage parse_mode is HTML');
+checkSource('sendMessage no legacy Markdown mode', /parse_mode:\s*'Markdown'/, false, 'sendMessage parse_mode must not be legacy Markdown');
 
 // Lines where raw *${...}* should be GONE (replaced with escapeMarkdown):
 checkSource('nick escaped', /\*\$\{escapeMarkdown\(nick\)\}\*/, true, 'line ~347: *${escapeMarkdown(nick)}* present');

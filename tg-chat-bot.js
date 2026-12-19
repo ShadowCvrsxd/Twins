@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const { getMainAccount } = require('./utils.js');
-const { isChatSenderAllowed, escapeMarkdown } = require('./hub-util.js');
+const { isChatSenderAllowed, escapeMarkdown, markdownToHtml } = require('./hub-util.js');
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -115,8 +115,8 @@ async function telegramAPI(method, body = {}) {
 async function sendMessage(chatId, text) {
   await telegramAPI('sendMessage', {
     chat_id: chatId,
-    text,
-    parse_mode: 'Markdown'
+    text: markdownToHtml(text),
+    parse_mode: 'HTML'
   });
 }
 

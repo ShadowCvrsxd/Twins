@@ -175,6 +175,52 @@ function escapeMarkdown(s) {
   return String(s).replace(/([_*`\[\]])/g, '\\$1');
 }
 
+function escapeHtmlText(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function findClosingMarker(s, from, marker) {
+  for (let i = from; i < s.length; i++) {
+    if (s[i] === '\\' && i + 1 < s.length && '_*`[]'.includes(s[i + 1])) { i++; continue; }
+    if (s[i] === marker) return i;
+  }
+  return -1;
+}
+
+function markdownToHtml(input) {
+  const s = String(input ?? '');
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch === '\\' && i + 1 < s.length && '_*`[]'.includes(s[i + 1])) {
+      out += escapeHtmlText(s[i + 1]);
+      i += 2;
+      continue;
+    }
+    if (ch === '`') {
+      const end = findClosingMarker(s, i + 1, '`');
+      if (end !== -1) {
+        const inner = s.slice(i + 1, end).replace(/\\([_*`\[\]])/g, '$1');
+        out += '<code>' + escapeHtmlText(inner) + '</code>';
+        i = end + 1;
+        continue;
+      }
+    }
+    if (ch === '*') {
+      const end = findClosingMarker(s, i + 1, '*');
+      if (end !== -1) {
+        out += '<b>' + markdownToHtml(s.slice(i + 1, end)) + '</b>';
+        i = end + 1;
+        continue;
+      }
+    }
+    out += escapeHtmlText(ch);
+    i++;
+  }
+  return out;
+}
+
 function resolveMainTarget(mainsApproved, requested, chatId, isAdmin) {
   const store = mainsApproved && Object.prototype.toString.call(mainsApproved) === '[object Object]' ? mainsApproved : {};
   const caller = String(chatId);
@@ -196,4 +242,4 @@ function resolveMainTarget(mainsApproved, requested, chatId, isAdmin) {
   return { error: 'not_found' };
 }
 
-module.exports = { resolveCommandTarget, shouldScheduleReconnect, removeAliasesForBot, handleMediaUpload, handleMediaGet, MAX_BODY_BYTES, isOversizedBody, isBotOwnedByChat, isChatSenderAllowed, evictBotSocket, escapeMarkdown, resolveMainTarget };
+module.exports = { resolveCommandTarget, shouldScheduleReconnect, removeAliasesForBot, handleMediaUpload, handleMediaGet, MAX_BODY_BYTES, isOversizedBody, isBotOwnedByChat, isChatSenderAllowed, evictBotSocket, escapeMarkdown, markdownToHtml, resolveMainTarget };
