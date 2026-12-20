@@ -74,5 +74,11 @@ check('/mainwatchdog present in hub command menu and /start help', () => {
   assert.ok(hubSrc.includes('`/mainwatchdog on|off|<мин>|status`'), 'help entry');
 });
 
+check('/mainwatchdog status does not send raw <мин> in HTML parse mode', () => {
+  const m = hubSrc.match(/cmd === '\/mainwatchdog'[\s\S]{0,700}/);
+  assert.ok(m, 'mainwatchdog block present');
+  assert.ok(!/parseMode|'HTML'|"HTML"/.test(m[0]), 'no HTML parse mode in mainwatchdog responses');
+});
+
 console.log(failed === 0 ? '--- ALL PASS ---' : `--- ${failed} test(s) failed ---`);
 process.exit(failed === 0 ? 0 : 1);

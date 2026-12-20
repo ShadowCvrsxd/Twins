@@ -1678,7 +1678,7 @@ async function poll() {
           
           if (!parts[1] || parts[1] === 'status') {
             const status = chatWatchdog.enabled ? '🟢 ВКЛ' : '🔴 ВЫКЛ';
-            await sendMessage(chatId, `🛡 <b>Main Watchdog</b>\nСтатус: ${status}\nТаймаут: ${chatWatchdog.timeoutMin} мин\n\nИспользование:\n/mainwatchdog on — включить\n/mainwatchdog off — выключить\n/mainwatchdog <мин> — задать таймаут (1-60)\n/mainwatchdog status — показать статус`, 'HTML');
+            await sendMessage(chatId, `🛡 Main Watchdog\nСтатус: ${status}\nТаймаут: ${chatWatchdog.timeoutMin} мин\n\nИспользование:\n/mainwatchdog on — включить\n/mainwatchdog off — выключить\n/mainwatchdog <мин> — задать таймаут (1-60)\n/mainwatchdog status — показать статус`);
           } else if (parts[1] === 'on') {
             chatWatchdog.enabled = true;
             set(MAIN_WATCHDOG_KEY, { ...watchdog, [chatId]: chatWatchdog });
