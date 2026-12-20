@@ -365,7 +365,6 @@ const AUTORESPECT_FILE = 'autorespect_settings';
 const WATCH_KEY = 'watch_players';
 const WATCH_PLAYTIME_KEY = 'watch_playtime';
 const WATCH_REPORT_DATE_KEY = 'watch_report_last_date';
-const USAGE_REPORT_DATE_KEY = 'usage_report_last_date';
 const MAIN_WATCHDOG_KEY = 'main_watchdog';
 
 let reportReqCounter = 0;
@@ -454,17 +453,6 @@ function startWatchScheduler() {
     if (time < '22:00') return;
     set(WATCH_REPORT_DATE_KEY, date);
     runDailyWatchReport().catch(e => console.error('[Watch] Ошибка отчёта:', e.message));
-  }, 60000);
-}
-
-function startUsageScheduler() {
-  if (!ADMIN_ID) return;
-  setInterval(() => {
-    const { date, time } = kyivDateParts(Date.now());
-    if (get(USAGE_REPORT_DATE_KEY, '') === date) return;
-    if (time < '09:00') return;
-    set(USAGE_REPORT_DATE_KEY, date);
-    sendMessage(ADMIN_ID, formatUsageReport()).catch(e => console.error('[Usage] Ошибка отчёта:', e.message));
   }, 60000);
 }
 
@@ -581,13 +569,26 @@ function isAdmin(chatId) {
   return ADMIN_ID && chatId.toString() === ADMIN_ID;
 }
 
-function connectedClientsCount() {
-  return clients.size;
-}
-
 function formatUsageReport() {
-  // ponytail:COUNTHOW:hub видит только активные WS-подключения; «скачали» из хаба не измерить
-  return `📊 Клиентов онлайн: ${connectedClientsCount()}.`;
+  const approved = readJSON(APPROVED_FILE);
+  const mainsApproved = readJSON(MAINS_APPROVED_FILE);
+  const lines = [`📊 Подключённых ботов: ${clients.size}`];
+  if (clients.size) {
+    lines.push('Активные пользователи:');
+    const owners = new Map();
+    for (const [chatId, bots] of Object.entries(approved)) {
+      for (const b of bots) owners.set(b.toLowerCase(), { id: chatId, type: 'twin' });
+    }
+    for (const [chatId, bots] of Object.entries(mainsApproved)) {
+      for (const b of bots) owners.set(b.toLowerCase(), { id: chatId, type: 'main' });
+    }
+    for (const [botName] of clients) {
+      const o = owners.get(botName.toLowerCase());
+      const ownerText = o ? `id${o.id}` : '—';
+      lines.push(`• ${botName} → ${ownerText}`);
+    }
+  }
+  return lines.join('\n');
 }
 
 function isRegistrationLocked() {
@@ -953,7 +954,7 @@ async function poll() {
             await sendMessage(chatId, '❌ У вас нет прав администратора.');
             continue;
           }
-          await sendMessage(ADMIN_ID, formatUsageReport());
+          await sendMessage(chatId, formatUsageReport());
         }
         else if (cmd === '/adminusers' || cmd === '/users') {
           if (!isAdmin(chatId)) {
@@ -1735,7 +1736,6 @@ async function poll() {
 
 console.log('[Bridge Debug] Вызываю функцию poll()...');
 startWatchScheduler();
-startUsageScheduler();
 startPlaytimeScheduler();
 poll();
 console.log('[Bridge Debug] Конец файла достигнут.');

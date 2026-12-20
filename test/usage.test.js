@@ -9,40 +9,41 @@ function check(name, fn) {
 }
 
 const src = fs.readFileSync(path.join(__dirname, '../tg-hub.js'), 'utf8');
-const usageBlock = (src.match(/else if \(cmd === '\/usage'\)[\s\S]{0,320}/) || [''])[0];
-const reportBlock = (src.match(/function formatUsageReport\(\)[\s\S]{0,300}/) || [''])[0];
-const schedulerBlock = (src.match(/function startUsageScheduler\(\)[\s\S]{0,600}/) || [''])[0];
 
 check('/usage command is admin-gated', () => {
-  assert.ok(usageBlock, 'usage branch present');
-  assert.ok(usageBlock.includes('isAdmin(chatId)'), 'admin gate present');
-  assert.ok(usageBlock.includes('❌ У вас нет прав администратора.'), 'denial message');
+  const block = src.match(/else if \(cmd === '\/usage'\)[\s\S]{0,320}/) || [''];
+  assert.ok(block[0], 'usage branch present');
+  assert.ok(block[0].includes('isAdmin(chatId)'), 'admin gate present');
+  assert.ok(block[0].includes('❌ У вас нет прав администратора.'), 'denial message');
 });
 
-check('/usage sends count only to ADMIN_ID private chat', () => {
-  assert.ok(usageBlock.includes('sendMessage(ADMIN_ID, formatUsageReport())'), 'DM to admin');
-  assert.ok(!usageBlock.includes('sendMessage(chatId, formatUsageReport()'), 'no in-context reply');
+check('/usage replies to caller (chatId), not broadcast', () => {
+  const block = src.match(/else if \(cmd === '\/usage'\)[\s\S]{0,320}/) || [''];
+  assert.ok(block[0].includes('sendMessage(chatId, formatUsageReport())'), 'reply to caller');
 });
 
 check('live client count comes from WS client registry', () => {
-  assert.ok(reportBlock.includes('connectedClientsCount()'), 'uses helper');
-  assert.ok(src.includes('function connectedClientsCount()') && src.includes('return clients.size;'), 'clients.size');
+  assert.ok(src.includes('${clients.size}'), 'clients.size used inline');
 });
 
-check('daily usage report is admin-only and deduped by date', () => {
-  assert.ok(schedulerBlock.includes('if (!ADMIN_ID) return;'), 'skip without admin');
-  assert.ok(schedulerBlock.includes('kyivDateParts') && schedulerBlock.includes('USAGE_REPORT_DATE_KEY'), 'date guard');
-  assert.ok(schedulerBlock.includes('setInterval') && schedulerBlock.includes('sendMessage(ADMIN_ID'), 'daily DM');
-  assert.ok(src.includes('startUsageScheduler();'), 'scheduler started');
+check('usage report lists active bots and owners', () => {
+  assert.ok(src.includes('readJSON(APPROVED_FILE)'), 'approved registry read');
+  assert.ok(src.includes('readJSON(MAINS_APPROVED_FILE)'), 'mains registry read');
+  assert.ok(src.includes('for (const [botName] of clients)'), 'iterates connected clients');
+});
+
+check('usage report has no client identity persistence', () => {
+  const block = src.match(/function formatUsageReport\(\)[\s\S]{0,500}/) || [''];
+  assert.ok(!/\b(ip|ipAddress|username|machineId|tokenHash)\b/.test(block), 'no identity fields in report');
+});
+
+check('no daily usage scheduler', () => {
+  assert.ok(!src.includes('startUsageScheduler'), 'scheduler removed');
+  assert.ok(!src.includes('USAGE_REPORT_DATE_KEY'), 'date key removed');
 });
 
 check('/usage present in hub command menu', () => {
   assert.ok(src.includes("{ command: 'usage',"), 'menu entry');
-});
-
-check('usage report stores no client identity', () => {
-  const added = [reportBlock, schedulerBlock, usageBlock].join('\n');
-  assert.ok(!/\b(ip|ipAddress|username|machineId|tokenHash)\b/.test(added), 'no identity fields');
 });
 
 console.log(failed === 0 ? '--- ALL PASS ---' : `--- ${failed} test(s) failed ---`);
