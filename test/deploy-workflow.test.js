@@ -144,5 +144,15 @@ check('release is published to the rolling windows-latest tag', () => {
   assert.ok(!wf.includes('--clobber'), 'no clobber');
 });
 
+check('semantic release tag created from package.json version on main push', () => {
+  assert.ok(wf.includes("require('./package.json').version"), 'version read from package.json');
+  assert.ok(wf.includes('$semTag'), 'semantic tag variable used');
+});
+
+check('pushed v* tags also publish a release', () => {
+  assert.ok(wf.includes("startsWith(github.ref, 'refs/tags/v')"), 'tag push triggers workflow');
+  assert.ok(wf.includes('($ref -match \'^v\')'), 'tag name used as release tag');
+});
+
 console.log(`\n${failures === 0 ? 'ALL PASS' : failures + ' FAILED'}`);
 process.exit(failures === 0 ? 0 : 1);

@@ -47,7 +47,7 @@ jobs:
             '
   windows-release:
     needs: tests
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: windows-latest
     permissions:
       contents: write
@@ -95,17 +95,30 @@ jobs:
             Invoke-WebRequest "https://raw.githubusercontent.com/nodejs/node/v$version/LICENSE" -OutFile dist-portable\NODE-LICENSE.txt
           }
           Compress-Archive -Path dist-portable\* -DestinationPath twins-windows-portable.zip -Force
-      - name: Publish rolling Windows release
+      - name: Publish releases
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = 'windows-latest'
-          gh release delete $tag --yes --cleanup-tag 2>$null
-          gh release create $tag --title 'Windows build' --notes "Automated build from $env:GITHUB_SHA"
-          if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
-          gh release upload $tag twins-windows-node.zip
-          if ($LASTEXITCODE -ne 0) { throw 'gh release upload node.zip failed' }
-          gh release upload $tag twins-windows-portable.zip
-          if ($LASTEXITCODE -ne 0) { throw 'gh release upload portable.zip failed' }
+          $ref = $env:GITHUB_REF_NAME
+          $isMain = ($ref -eq 'main')
+          $isTag = ($ref -match '^v')
+          if (-not $isMain -and -not $isTag) { throw "Unexpected ref: $ref" }
+          if ($isMain) {
+            $version = node -p "require('./package.json').version"
+            $semTag = "v$version"
+          } else {
+            $semTag = $ref
+          }
+          # Rolling Windows build (always rebuilt on main push)
+          if ($isMain) {
+            $tag = 'windows-latest'
+            gh release delete $tag --yes --cleanup-tag 2>$null
+            gh release create $tag --title 'Windows build' --notes "Automated build from $env:GITHUB_SHA"
+            gh release upload $tag twins-windows-node.zip twins-windows-portable.zip
+          }
+          # Semantic tag release (v1.0.5 on main push, or any pushed v* tag incl. v1.0.5-patch1)
+          gh release delete $semTag --yes --cleanup-tag 2>$null
+          gh release create $semTag --title "Release $semTag" --notes "Release $semTag from $env:GITHUB_SHA"
+          gh release upload $semTag twins-windows-node.zip twins-windows-portable.zip
