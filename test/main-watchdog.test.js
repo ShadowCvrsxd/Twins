@@ -69,5 +69,10 @@ check('hub handles twin action start via handleTwinRequestedStart', () => {
   assert.ok(hubSrc.includes('resolveMainTarget') && hubSrc.includes("start twins-main"), 'uses main target + systemctl fallback');
 });
 
+check('/mainwatchdog present in hub command menu and /start help', () => {
+  assert.ok(hubSrc.includes("command: 'mainwatchdog'"), 'setMyCommands entry');
+  assert.ok(hubSrc.includes('`/mainwatchdog on|off|<мин>|status`'), 'help entry');
+});
+
 console.log(failed === 0 ? '--- ALL PASS ---' : `--- ${failed} test(s) failed ---`);
 process.exit(failed === 0 ? 0 : 1);
