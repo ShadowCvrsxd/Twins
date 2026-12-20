@@ -365,6 +365,7 @@ const AUTORESPECT_FILE = 'autorespect_settings';
 const WATCH_KEY = 'watch_players';
 const WATCH_PLAYTIME_KEY = 'watch_playtime';
 const WATCH_REPORT_DATE_KEY = 'watch_report_last_date';
+const USAGE_REPORT_DATE_KEY = 'usage_report_last_date';
 const MAIN_WATCHDOG_KEY = 'main_watchdog';
 
 let reportReqCounter = 0;
@@ -453,6 +454,17 @@ function startWatchScheduler() {
     if (time < '22:00') return;
     set(WATCH_REPORT_DATE_KEY, date);
     runDailyWatchReport().catch(e => console.error('[Watch] Ошибка отчёта:', e.message));
+  }, 60000);
+}
+
+function startUsageScheduler() {
+  if (!ADMIN_ID) return;
+  setInterval(() => {
+    const { date, time } = kyivDateParts(Date.now());
+    if (get(USAGE_REPORT_DATE_KEY, '') === date) return;
+    if (time < '09:00') return;
+    set(USAGE_REPORT_DATE_KEY, date);
+    sendMessage(ADMIN_ID, formatUsageReport()).catch(e => console.error('[Usage] Ошибка отчёта:', e.message));
   }, 60000);
 }
 
@@ -567,6 +579,15 @@ const ADMIN_ID = process.env.ADMIN_TG_ID ? process.env.ADMIN_TG_ID.trim() : '';
 
 function isAdmin(chatId) {
   return ADMIN_ID && chatId.toString() === ADMIN_ID;
+}
+
+function connectedClientsCount() {
+  return clients.size;
+}
+
+function formatUsageReport() {
+  // ponytail:COUNTHOW:hub видит только активные WS-подключения; «скачали» из хаба не измерить
+  return `📊 Клиентов онлайн: ${connectedClientsCount()}.`;
 }
 
 function isRegistrationLocked() {
@@ -738,6 +759,7 @@ async function initBotMenu() {
       { command: 'lock', description: 'Заблокировать регистрацию (админ)' },
       { command: 'unlock', description: 'Разблокировать регистрацию (админ)' },
       { command: 'users', description: 'Список пользователей (админ)' },
+      { command: 'usage', description: 'Сколько клиентов используют ботов (админ)' },
       { command: 'testserver', description: 'На тестовый сервер (админ)' },
       { command: 'mainserver', description: 'На основной сервер (админ)' },
       { command: 'voice', description: 'Управление Discord-войсом (/voice <1|2> <on|off|reconnect|channel|status>)' },
@@ -925,6 +947,13 @@ async function poll() {
           }
           writeJSON(LOCK_FILE, { locked: false });
           await sendMessage(chatId, '🔓 Регистрация новых твинков разблокирована.');
+        }
+        else if (cmd === '/usage') {
+          if (!isAdmin(chatId)) {
+            await sendMessage(chatId, '❌ У вас нет прав администратора.');
+            continue;
+          }
+          await sendMessage(ADMIN_ID, formatUsageReport());
         }
         else if (cmd === '/adminusers' || cmd === '/users') {
           if (!isAdmin(chatId)) {
@@ -1706,6 +1735,7 @@ async function poll() {
 
 console.log('[Bridge Debug] Вызываю функцию poll()...');
 startWatchScheduler();
+startUsageScheduler();
 startPlaytimeScheduler();
 poll();
 console.log('[Bridge Debug] Конец файла достигнут.');
