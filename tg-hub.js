@@ -290,6 +290,11 @@ wss.on('connection', (socket, req) => {
                 applyBotStatus(message, socket, { get, set });
                 return;
             }
+
+            if (message.action === 'start') {
+                handleTwinRequestedStart(socket);
+                return;
+            }
         } catch (e) {
             console.error('[Bridge] Ошибка обработки сообщения:', e);
         }
@@ -316,6 +321,38 @@ function sendCommand(botName, command) {
   return false;
 }
 
+const twinStartThrottle = new Map();
+
+function handleTwinRequestedStart(socket) {
+  const ownerId = socket && socket.ownerId;
+  if (!ownerId) return;
+  const now = Date.now();
+  if (now - (twinStartThrottle.get(ownerId) || 0) < 60000) return;
+  twinStartThrottle.set(ownerId, now);
+
+  const mainsApproved = readJSON(MAINS_APPROVED_FILE);
+  const target = resolveMainTarget(mainsApproved, null, ownerId, isAdmin(ownerId));
+  if (target.error) {
+    console.log(`[Main Watchdog] Бот ${socket.botName} запросил запуск мейна, но у ${ownerId} нет привязанного мейна.`);
+    return;
+  }
+  const targetBot = target.botName;
+  if (clients.has(targetBot.toLowerCase())) {
+    sendCommand(targetBot, { action: 'start' });
+    console.log(`[Main Watchdog] Бот ${socket.botName} запросил запуск мейна ${targetBot} — команда отправлена по WebSocket.`);
+    return;
+  }
+  if (isAdmin(ownerId)) {
+    const cmdStr = (process.env.USER_SYSTEMD === 'true' ? 'systemctl --user ' : 'sudo systemctl ') + 'start twins-main';
+    require('child_process').exec(cmdStr, (err) => {
+      if (err) console.error(`[Main Watchdog] Ошибка запуска twins-main: ${err.message}`);
+      else console.log(`[Main Watchdog] Мейн ${targetBot} запущен через systemctl по запросу ${socket.botName}.`);
+    });
+    return;
+  }
+  console.log(`[Main Watchdog] Мейн ${targetBot} офлайн, а ${ownerId} не админ — запуск невозможен.`);
+}
+
 const APPROVED_FILE = 'links_approved';
 const MAINS_PENDING_FILE = 'mains_pending';
 const MAINS_APPROVED_FILE = 'mains_approved';
@@ -328,6 +365,7 @@ const AUTORESPECT_FILE = 'autorespect_settings';
 const WATCH_KEY = 'watch_players';
 const WATCH_PLAYTIME_KEY = 'watch_playtime';
 const WATCH_REPORT_DATE_KEY = 'watch_report_last_date';
+const MAIN_WATCHDOG_KEY = 'main_watchdog';
 
 let reportReqCounter = 0;
 const watchBusy = new Set();
@@ -1633,6 +1671,30 @@ async function poll() {
             set(WATCH_KEY, { ...watch, [chatId]: next });
             await sendMessage(chatId, `${cmd === '/watchadd' ? '✅ Добавлено' : '✅ Удалено'}: ${changed}. В списке ${next.length}.`);
           }
+        else if (cmd === '/mainwatchdog') {
+          const watchdog = get(MAIN_WATCHDOG_KEY, {});
+          const chatWatchdog = watchdog[chatId] || { enabled: false, timeoutMin: 30 };
+          
+          if (!parts[1] || parts[1] === 'status') {
+            const status = chatWatchdog.enabled ? '🟢 ВКЛ' : '🔴 ВЫКЛ';
+            await sendMessage(chatId, `🛡 <b>Main Watchdog</b>\nСтатус: ${status}\nТаймаут: ${chatWatchdog.timeoutMin} мин\n\nИспользование:\n/mainwatchdog on — включить\n/mainwatchdog off — выключить\n/mainwatchdog <мин> — задать таймаут (1-60)\n/mainwatchdog status — показать статус`, 'HTML');
+          } else if (parts[1] === 'on') {
+            chatWatchdog.enabled = true;
+            set(MAIN_WATCHDOG_KEY, { ...watchdog, [chatId]: chatWatchdog });
+            await sendMessage(chatId, '✅ Main Watchdog включен. Твинк будет следить за мейном и перезапускать его при отсутствии.');
+          } else if (parts[1] === 'off') {
+            chatWatchdog.enabled = false;
+            set(MAIN_WATCHDOG_KEY, { ...watchdog, [chatId]: chatWatchdog });
+            await sendMessage(chatId, '✅ Main Watchdog выключен.');
+          } else if (!isNaN(parseInt(parts[1]))) {
+            const timeoutMin = Math.max(1, Math.min(60, parseInt(parts[1])));
+            chatWatchdog.timeoutMin = timeoutMin;
+            set(MAIN_WATCHDOG_KEY, { ...watchdog, [chatId]: chatWatchdog });
+            await sendMessage(chatId, `✅ Таймаут watchdog установлен: ${timeoutMin} мин.`);
+          } else {
+            await sendMessage(chatId, '❌ Неизвестная команда. Используй: on, off, <мин>, status');
+          }
+        }
       }
     }
   } catch (e) {

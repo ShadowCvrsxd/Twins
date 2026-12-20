@@ -5,6 +5,7 @@ const path = require('path');
 const WebSocket = require('ws');
 const { get, set } = require('./db.js');
 const { loadFeatureState, saveFeatureState, sanitizeSpamTasks, formatSpamList } = require('./feature-state.js');
+const { MAX_POLL_GAP_MS } = require('./playtime.js');
 const { parseOnlineReply } = require('./player-online.js');
 const { isPremiumEnabled, profilesFolderFor, msaCodeMessage } = require('./premium-auth.js');
 const { microsoftAuthWrapper } = require('./microsoft-auth-wrapper.js');
@@ -88,6 +89,79 @@ function stopAutoClick() {
     autoClickTimer = null;
     autoClickBot = null;
   }
+}
+
+// ponytail: один watchdog на процесс; перезапуск после реконнекта сбрасывает старый таймер
+let mainWatchdogTimers = null;
+
+function startMainWatchdog(botInstance, botName, chatId, sendToHub) {
+  if (!chatId || typeof sendToHub !== 'function') return;
+
+  if (mainWatchdogTimers) {
+    clearTimeout(mainWatchdogTimers.timeout);
+    clearInterval(mainWatchdogTimers.interval);
+    mainWatchdogTimers = null;
+  }
+
+  const watchdogStateKey = `main_watchdog_state_${chatId}`;
+  const watchdogConfigKey = 'main_watchdog';
+
+  function getMainNick() {
+    const mainsApproved = get('mains_approved', {});
+    const mains = mainsApproved[chatId] || [];
+    return mains[0] || getMainAccount();
+  }
+
+  function checkMainPresence() {
+    if (!botInstance || !botInstance.players) return;
+    
+    const mainNick = getMainNick();
+    if (!mainNick) return;
+    
+    const config = get(watchdogConfigKey, {})[chatId] || { enabled: false, timeoutMin: 30 };
+    const now = Date.now();
+
+    if (!config.enabled) {
+      const prev = get(watchdogStateKey, null);
+      if (prev) set(watchdogStateKey, { accumulatedMs: 0, lastSeenAbsent: false, lastPollMs: now });
+      return;
+    }
+    
+    const mainLower = mainNick.toLowerCase();
+    const players = botInstance.players || {};
+    const isMainOnline = Object.keys(players).some(p => p.toLowerCase() === mainLower);
+    
+    const prev = get(watchdogStateKey, { accumulatedMs: 0, lastSeenAbsent: false, lastPollMs: now });
+    const lastPollMs = prev.lastPollMs || now;
+    const delta = Math.min(Math.max(0, now - lastPollMs), MAX_POLL_GAP_MS);
+    let accumulatedMs = prev.lastSeenAbsent ? (prev.accumulatedMs || 0) + delta : 0;
+    const timeoutMs = config.timeoutMin * 60 * 1000;
+
+    if (isMainOnline) {
+      accumulatedMs = 0;
+    } else if (accumulatedMs >= timeoutMs) {
+      console.log(`[Main Watchdog] Мейн ${mainNick} отсутствует ${config.timeoutMin} мин. Отправляю команду start в хаб.`);
+      try { sendToHub({ action: 'start' }); } catch (e) { console.error('[Main Watchdog] Ошибка отправки start:', e.message); }
+      accumulatedMs = 0;
+    }
+
+    set(watchdogStateKey, {
+      accumulatedMs: Math.round(accumulatedMs),
+      lastSeenAbsent: !isMainOnline,
+      lastPollMs: now
+    });
+  }
+
+  const initialDelay = 60000 + Math.random() * 120000;
+  mainWatchdogTimers = { timeout: null, interval: null };
+  mainWatchdogTimers.timeout = setTimeout(() => {
+    if (!botInstance) return;
+    checkMainPresence();
+    const intervalMs = 60000 + Math.random() * 120000;
+    mainWatchdogTimers.interval = setInterval(() => {
+      if (botInstance) checkMainPresence();
+    }, intervalMs);
+  }, initialDelay);
 }
 
 
@@ -1116,6 +1190,10 @@ function startBot(envPath, configOverrides, startOptions = {}) {
                   }, 5000);
               }
           } catch(e) {}
+      }
+
+      if (!config.isMain) {
+        startMainWatchdog(bot, config.username, process.env.ADMIN_TG_ID, sendToHub);
       }
     });
 
