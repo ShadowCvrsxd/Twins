@@ -71,6 +71,33 @@ function isProtocolDesyncError(err) {
   return PROTOCOL_DESYNC_RE.test(message);
 }
 
+// ponytail: minecraft-data<=3.120.0 omits the leading varint entity type in SlotComponent.bees
+// (protocol >=773). Bee NBT is read one byte off and protodef's 0xffffff guard throws
+// "array size is abnormally large: 168493065" (0x0A0B0009 = TAG_Compound/TAG_Int_Array/"WorldUUID").
+// Upgrade path: delete this patch once minecraft-data ships the varint.
+function patchBeeSlotComponent() {
+  const data = require('minecraft-data')('26.1');
+  const slot = data && data.protocol && data.protocol.types && data.protocol.types.SlotComponent;
+  if (!slot) return false;
+  let patched = false;
+  const visit = node => {
+    if (!node || typeof node !== 'object' || patched) return;
+    if (Array.isArray(node)) { node.forEach(visit); return; }
+    if (node.name === 'bees' && Array.isArray(node.type) && node.type[1] && Array.isArray(node.type[1].type)) {
+      const fields = node.type[1].type[1];
+      if (Array.isArray(fields) && fields[0] && fields[0].name === 'nbtData') {
+        fields.unshift({ name: 'type', type: 'varint' });
+        patched = true;
+        return;
+      }
+    }
+    for (const value of Object.values(node)) visit(value);
+  };
+  visit(slot);
+  return patched;
+}
+patchBeeSlotComponent();
+
 // ponytail: one bot instance per process (documented), so timer state lives at
 // module scope — testable via require('./bot-base') without calling startBot.
 let autoClickTimer = null;
